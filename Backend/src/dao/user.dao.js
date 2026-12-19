@@ -5,7 +5,7 @@ export const findUserByEmail = async (email) => {
 }
 
 export const findUserById = async (id) => {
-    return await User.findById(id);
+    return await User.findById(id).select('-password');
 }
 
 export const createUser = async (name, email, password) => {

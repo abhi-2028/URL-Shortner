@@ -32,3 +32,19 @@ export const loginUser = wrapAsync(async (req, res) => {
         token,
     });
 });
+
+export const logoutUser = wrapAsync(async (_req, res) => {
+    res.clearCookie("accessToken", cookieOptions);
+    res.status(200).json({ message: "User logged out successfully" });
+});
+
+export const getCurrentUser = wrapAsync(async (req, res) => {
+    if (!req.user) {
+        return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    res.status(200).json({
+        message: "Current user fetched successfully",
+        user: formatAuthUser(req.user),
+    });
+});

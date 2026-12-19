@@ -1,15 +1,31 @@
 import { createShortUrlWithoutUser, createShortUrlWithUser } from "../services/shortUrl.service.js";
 import { getShortUrl, getUrlsByUserId } from "../dao/shortUrl.js";
 import wrapAsync from "../utils/tryCatchWrapper.js";
+import { BadRequestError, NotFoundError } from "../utils/errorHandler.js";
 
-export const createShortUrl = wrapAsync(async (req, res, next) => {
+export const createShortUrl = wrapAsync(async (req, res) => {
   const data = req.body;
-  let shortUrl;
-  if(req.user) {
-    shortUrl = await createShortUrlWithUser(data.url, req.user._id, data.slug);
-  }else {
-    shortUrl = await createShortUrlWithoutUser(data.url);
+
+  if (!data?.url || typeof data.url !== "string") {
+    throw new BadRequestError("URL is required");
   }
+
+  let parsed;
+  try {
+    parsed = new URL(data.url.trim());
+  } catch {
+    throw new BadRequestError("Invalid URL format");
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new BadRequestError("Only http and https URLs are allowed");
+  }
+
+  const normalizedUrl = parsed.toString();
+  const shortUrl = req.user
+    ? await createShortUrlWithUser(normalizedUrl, req.user._id, data.slug)
+    : await createShortUrlWithoutUser(normalizedUrl);
+
   res.status(201).json({ url: process.env.APP_URL + "/" + shortUrl });
 });
 
@@ -19,7 +35,7 @@ export const redirectFromShortUrl = wrapAsync(async (req, res) => {
   if (shortUrl) {
     res.redirect(shortUrl.full);
   } else {
-    throw new Error("Short URL not found");
+    throw new NotFoundError("Short URL not found");
   }
 });
 

@@ -13,6 +13,7 @@ import {attachUser} from "./src/utils/attachUser.js";
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(
   cors({
@@ -28,7 +29,7 @@ app.use(attachUser);
 app.use("/api/auth", authRoutes);
 app.use("/api/create", shortUrlRoutes);
 app.use("/api/urls", userUrlsRoutes);
-app.use("/:id", redirectFromShortUrl);
+app.get("/:id", redirectFromShortUrl);
 
 app.use(errorHandler);
 
@@ -36,8 +37,10 @@ const startServer = async () => {
   try {
     await connectDB();
 
-    app.listen(3000, () => {
-      console.log("Server running on port 3000");
+    const PORT = process.env.PORT || 3000;
+
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
     });
   } catch (error) {
     console.error("Database connection failed:", error);
