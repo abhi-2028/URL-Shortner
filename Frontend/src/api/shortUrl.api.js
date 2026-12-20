@@ -4,6 +4,7 @@ export const createShortUrl = async (url, slug) => {
   if(!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://' + url;
   }
-  const { data } = await axiosInstance.post('/api/create', { url, slug });
+  const payload = slug?.trim() ? { url, slug: slug.trim() } : { url }; 
+  const { data } = await axiosInstance.post('/api/create', payload);
   return data.url;
 };

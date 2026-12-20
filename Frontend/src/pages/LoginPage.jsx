@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { loginUser } from '../api/auth.api';
+import { loginUser } from '../api/user.api.js';
 
 const LoginPage = () => {
     const [message, setMessage] = useState('');
