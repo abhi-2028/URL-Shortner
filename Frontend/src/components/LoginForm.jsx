@@ -38,7 +38,7 @@ const LoginForm = ({ state }) => {
     <div className="mx-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="mb-1 text-center text-2xl font-bold text-slate-900">Sign in</h2>
       <p className="mb-6 text-center text-sm text-slate-600">
-        Welcome back! Sign in to manage your short URLs.
+        Sign in to your URL Shortener account to view your links and custom slugs.
       </p>
 
       {error && (
