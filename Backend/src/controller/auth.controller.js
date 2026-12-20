@@ -29,12 +29,12 @@ export const loginUser = wrapAsync(async (req, res) => {
     res.status(200).json({
         message: "User logged in successfully",
         user: formatAuthUser(user),
-        token,
     });
 });
 
 export const logoutUser = wrapAsync(async (_req, res) => {
-    res.clearCookie("accessToken", cookieOptions);
+    const { maxAge: _maxAge, ...clearOptions } = cookieOptions;
+    res.clearCookie("accessToken", clearOptions);
     res.status(200).json({ message: "User logged out successfully" });
 });
 

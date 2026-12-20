@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import express from "express";
+import helmet from "helmet";
 import connectDB from "./src/config/db.config.js";
 import shortUrlRoutes from "./src/routes/shortUrl.routes.js";
 import userUrlsRoutes from "./src/routes/userUrls.routes.js";
@@ -9,11 +10,13 @@ import { redirectFromShortUrl } from "./src/controller/shortUrl.controller.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import {attachUser} from "./src/utils/attachUser.js";
+import mongoose from "mongoose";
 
 dotenv.config();
 
 const app = express();
 app.set("trust proxy", 1);
+app.use(helmet());
 
 app.use(
   cors({
@@ -21,14 +24,15 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "10kb"}));
+app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
 app.use(attachUser);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/create", shortUrlRoutes);
 app.use("/api/urls", userUrlsRoutes);
+app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
 app.get("/:id", redirectFromShortUrl);
 
 app.use(errorHandler);
@@ -39,9 +43,35 @@ const startServer = async () => {
 
     const PORT = process.env.PORT || 3000;
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
     });
+
+    let isShuttingDown = false;
+    const shutdown = (signal) => {
+      if (isShuttingDown) return;
+      isShuttingDown = true;
+      console.log(`${signal} received. Closing server...`);
+
+      server.close(async () => {
+        try{
+          await mongoose.connection.close();
+          console.log("MongoDB connection closed.");
+          process.exit(0);
+        } catch (error) {
+          console.error("Error closing MongoDB connection:", error);
+          process.exit(1);
+        }
+      });
+
+      setTimeout(() => {
+        console.error("Forced shutdown after timeout.");
+        process.exit(1);
+      }, 10000).unref();
+    }
+
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
   } catch (error) {
     console.error("Database connection failed:", error);
     process.exit(1);

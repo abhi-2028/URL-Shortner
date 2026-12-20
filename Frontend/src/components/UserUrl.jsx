@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getAllUsers } from '../api/user.api.js';
+import { getAllUserUrls } from '../api/user.api.js';
 
 const UserUrl = () => {
   const [copiedId, setCopiedId] = useState(null);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['userUrls'],
-    queryFn: getAllUsers,
+    queryFn: getAllUserUrls,
     refetchInterval: 30000,
     staleTime: 0,
   });
