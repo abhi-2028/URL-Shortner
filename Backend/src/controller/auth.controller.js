@@ -1,6 +1,7 @@
 import wrapAsync from "../utils/tryCatchWrapper.js";
 import { registerUserService, loginUserService } from "../services/auth.service.js";
 import { cookieOptions } from "../config/config.js";
+import { BadRequestError } from "../utils/errorHandler.js";
 
 const formatAuthUser = (user) => ({
     id: user._id,
@@ -9,8 +10,17 @@ const formatAuthUser = (user) => ({
 });
 
 export const registerUser = wrapAsync(async (req, res) => {
-    const { name, email, password } = req.body;
-    const { token, user } = await registerUserService(name, email, password);
+    const { name, email, password } = req.body || {};
+
+    if (
+        typeof name !== "string" || !name.trim() ||
+        typeof email !== "string" || !email.trim() ||
+        typeof password !== "string" || !password
+    ) {
+        throw new BadRequestError("Name, email, and password are required");
+    }
+
+    const { token, user } = await registerUserService(name.trim(), email.trim(), password);
 
     req.user = user;
     res.cookie("accessToken", token, cookieOptions);
@@ -21,8 +31,16 @@ export const registerUser = wrapAsync(async (req, res) => {
 });
 
 export const loginUser = wrapAsync(async (req, res) => {
-    const { email, password } = req.body;
-    const { token, user } = await loginUserService(email, password);
+    const { email, password } = req.body || {};
+
+    if (
+        typeof email !== "string" || !email.trim() ||
+        typeof password !== "string" || !password
+    ) {
+        throw new BadRequestError("Email and password are required");
+    }
+
+    const { token, user } = await loginUserService(email.trim(), password);
 
     req.user = user;
     res.cookie("accessToken", token, cookieOptions);

@@ -3,6 +3,8 @@ import { getShortUrl, getUrlsByUserId } from "../dao/shortUrl.js";
 import wrapAsync from "../utils/tryCatchWrapper.js";
 import { BadRequestError, NotFoundError } from "../utils/errorHandler.js";
 
+const getAppUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+
 export const createShortUrl = wrapAsync(async (req, res) => {
   const data = req.body;
 
@@ -26,7 +28,7 @@ export const createShortUrl = wrapAsync(async (req, res) => {
     ? await createShortUrlWithUser(normalizedUrl, req.user._id, data.slug)
     : await createShortUrlWithoutUser(normalizedUrl);
 
-  res.status(201).json({ url: process.env.APP_URL + "/" + shortUrl });
+  res.status(201).json({ url: `${getAppUrl()}/${shortUrl}` });
 });
 
 export const redirectFromShortUrl = wrapAsync(async (req, res) => {
@@ -44,16 +46,17 @@ export const createCustomShortUrl = wrapAsync(async (req, res) => {
   const shortUrl = req.user
     ? await createShortUrlWithUser(url, req.user._id, slug)
     : await createShortUrlWithoutUser(url, slug);
-  res.status(201).json({ url: process.env.APP_URL + "/" + shortUrl });
+  res.status(201).json({ url: `${getAppUrl()}/${shortUrl}` });
 });
 
 export const getAllUserUrls = wrapAsync(async (req, res) => {
+  const appUrl = getAppUrl();
   const docs = await getUrlsByUserId(req.user._id);
   const urls = docs.map((item) => ({
     id: item._id,
     full: item.full,
     short: item.short,
-    shortUrl: `${process.env.APP_URL}/${item.short}`,
+    shortUrl: `${appUrl}/${item.short}`,
     clicks: item.clicks,
     createdAt: item.createdAt,
   }));
