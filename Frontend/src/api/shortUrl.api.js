@@ -8,3 +8,8 @@ export const createShortUrl = async (url, slug) => {
   const { data } = await axiosInstance.post('/api/create', payload);
   return data.url;
 };
+
+export const deleteShortUrl = async (id) => {
+  const { data } = await axiosInstance.delete(`/api/urls/${id}`);
+  return data;
+};

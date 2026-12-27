@@ -35,3 +35,8 @@ export const getCustomShortUrl = async (slug) => {
 export const getUrlsByUserId = async (userId) => {
   return await urlSchema.find({ user: userId }).sort({ createdAt: -1 });
 };
+
+export const deleteUrlById = async (id, userId) => {
+  const result = await urlSchema.deleteOne({ _id: id, user: userId });
+  return result.deletedCount > 0;
+};
