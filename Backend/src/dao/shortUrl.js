@@ -1,6 +1,8 @@
 import urlSchema from "./../models/shortUrl.model.js";
 import { ConflictError } from "../utils/errorHandler.js";
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const saveShortUrl = async (shortUrl, longUrl, userId, expiresAt = null) => {
   try {
     const newUrl = new urlSchema({
@@ -42,8 +44,35 @@ export const getCustomShortUrl = async (slug) => {
   return await urlSchema.findOne({ short: slug });
 };
 
-export const getUrlsByUserId = async (userId) => {
-  return await urlSchema.find({ user: userId }).sort({ createdAt: -1 });
+export const getUrlsByUserId = async (userId, { search = "", page = 1, limit = 5 } = {}) => {
+  const filter = { user: userId };
+  const trimmedSearch = typeof search === "string" ? search.trim() : "";
+
+  if (trimmedSearch) {
+    const regex = new RegExp(escapeRegex(trimmedSearch), "i");
+    filter.$or = [{ full: regex }, { short: regex }];
+  }
+
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 5));
+  const skip = (safePage - 1) * safeLimit;
+
+  const [urls, total] = await Promise.all([
+    urlSchema.find(filter).sort({ createdAt: -1 }).skip(skip).limit(safeLimit),
+    urlSchema.countDocuments(filter),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+
+  return {
+    urls,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages,
+    },
+  };
 };
 
 export const updateUrlById = async (id, userId, updates) => {

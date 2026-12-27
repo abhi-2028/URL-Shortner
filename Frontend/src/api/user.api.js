@@ -20,7 +20,9 @@ export const getCurrentUser = async () => {
     return data;
 }
 
-export const getAllUserUrls = async () => {
-    const { data } = await axiosInstance.get('/api/urls');
+export const getAllUserUrls = async ({ search = '', page = 1, limit = 5 } = {}) => {
+    const { data } = await axiosInstance.get('/api/urls', {
+        params: { search, page, limit },
+    });
     return data;
 }
