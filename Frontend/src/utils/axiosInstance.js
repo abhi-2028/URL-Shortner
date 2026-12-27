@@ -1,8 +1,8 @@
 import axios from 'axios';
 
 const configuredBaseUrl = import.meta.env.DEV
-    ? 'http://localhost:3000'
-    : import.meta.env.VITE_API_URL?.trim();
+    ? (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000')
+    : (import.meta.env.VITE_API_URL?.trim() || '');
 
 if (!configuredBaseUrl) {
     throw new Error('VITE_API_URL must be set to the production API URL.');
