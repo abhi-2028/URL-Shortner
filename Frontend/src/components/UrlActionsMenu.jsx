@@ -4,20 +4,25 @@ import {
   Copy,
   ExternalLink,
   MoreVertical,
+  PauseCircle,
   Pencil,
+  PlayCircle,
   QrCode,
   Trash2,
 } from 'lucide-react';
 
 const MENU_WIDTH_PX = 176;
-const ESTIMATED_MENU_HEIGHT_PX = 175;
+const ESTIMATED_MENU_HEIGHT_PX = 210;
 
 const UrlActionsMenu = ({
   item,
   isCopied,
+  isExpired,
+  isToggling,
   isDeleting,
   onCopy,
   onOpenQr,
+  onToggleStatus,
   onEdit,
   onRequestDelete,
 }) => {
@@ -162,6 +167,23 @@ const UrlActionsMenu = ({
             <QrCode className="h-3.5 w-3.5 text-indigo-600" />
             QR Code
           </button>
+
+          {!isExpired && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isToggling}
+              onClick={() => runAction(onToggleStatus)}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {item.isActive === false ? (
+                <PlayCircle className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <PauseCircle className="h-3.5 w-3.5 text-amber-600" />
+              )}
+              {isToggling ? 'Saving...' : item.isActive === false ? 'Resume' : 'Pause'}
+            </button>
+          )}
 
           <button
             type="button"
