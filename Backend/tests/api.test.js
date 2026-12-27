@@ -10,6 +10,8 @@ process.env.APP_URL = "http://localhost:3000";
 process.env.FRONTEND_URL = "http://localhost:5173";
 
 const { default: app } = await import("../app.js");
+const { hashPassword, comparePassword } = await import("../src/utils/password.js");
+const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
   process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017/urlshortner_ci_test";
@@ -29,6 +31,17 @@ describe("URL Shortener API", () => {
     const res = await request(app).get("/health");
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { status: "ok" });
+  });
+
+  it("hashes passwords with scrypt while preserving legacy bcryptjs verification", async () => {
+    const scryptHash = await hashPassword("Password123!");
+    assert.ok(scryptHash.startsWith("scrypt$"));
+    assert.equal(await comparePassword("Password123!", scryptHash), true);
+    assert.equal(await comparePassword("WrongPass!", scryptHash), false);
+
+    const legacyHash = await bcrypt.hash("LegacyPass123!", 4);
+    assert.equal(await comparePassword("LegacyPass123!", legacyHash), true);
+    assert.equal(await comparePassword("WrongPass!", legacyHash), false);
   });
 
   it("validates URL input and creates anonymous short links with redirect", async () => {
