@@ -25,20 +25,13 @@ const UrlMobileCard = ({
 
   return (
     <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition hover:border-indigo-200">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <a
-            href={item.shortUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="block truncate text-sm font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
-          >
-            {item.shortUrl}
-          </a>
-          <p className="mt-1 truncate text-xs text-slate-500" title={item.full}>
-            {item.full}
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.badgeClass}`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} />
+          {status.label}
+        </span>
 
         <UrlActionsMenu
           item={item}
@@ -54,20 +47,25 @@ const UrlMobileCard = ({
         />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.badgeClass}`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} />
-            {status.label}
-          </span>
+      <div className="mt-2 min-w-0">
+        <a
+          href={item.shortUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="block truncate text-sm font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
+        >
+          {item.shortUrl}
+        </a>
+        <p className="mt-1 truncate text-xs text-slate-500" title={item.full}>
+          {item.full}
+        </p>
+      </div>
 
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-            <MousePointerClick className="h-3 w-3 text-indigo-500" />
-            {item.clicks} {item.clicks === 1 ? 'click' : 'clicks'}
-          </span>
-        </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+          <MousePointerClick className="h-3 w-3 text-indigo-500" />
+          {item.clicks} {item.clicks === 1 ? 'click' : 'clicks'}
+        </span>
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
           {createdLabel && (
