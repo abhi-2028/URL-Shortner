@@ -4,10 +4,6 @@ const configuredBaseUrl = import.meta.env.DEV
     ? (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000')
     : (import.meta.env.VITE_API_URL?.trim() || '');
 
-if (!configuredBaseUrl) {
-    throw new Error('VITE_API_URL must be set to the production API URL.');
-}
-
 const BASE_URL = configuredBaseUrl.replace(/\/+$/, '');
 
 const axiosInstance = axios.create({
