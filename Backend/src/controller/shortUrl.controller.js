@@ -1,9 +1,12 @@
 import { createShortUrlWithoutUser, createShortUrlWithUser } from "../services/shortUrl.service.js";
-import { getShortUrl, getUrlsByUserId } from "../dao/shortUrl.js";
+import { deleteUrlById, getShortUrl, getUrlsByUserId } from "../dao/shortUrl.js";
 import wrapAsync from "../utils/tryCatchWrapper.js";
 import { BadRequestError, NotFoundError } from "../utils/errorHandler.js";
+import mongoose from "mongoose";
 
 const getAppUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
 
 export const createShortUrl = wrapAsync(async (req, res) => {
   const data = req.body;
@@ -37,7 +40,7 @@ export const redirectFromShortUrl = wrapAsync(async (req, res) => {
   if (shortUrl) {
     res.redirect(shortUrl.full);
   } else {
-    throw new NotFoundError("Short URL not found");
+    res.redirect(302, `${getFrontendUrl()}/not-found`);
   }
 });
 
@@ -61,4 +64,18 @@ export const getAllUserUrls = wrapAsync(async (req, res) => {
     createdAt: item.createdAt,
   }));
   res.status(200).json({ urls });
+});
+
+export const deleteShortUrl = wrapAsync(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new BadRequestError("Invalid short URL ID");
+  }
+
+  const deleted = await deleteUrlById(id, req.user._id);
+  if (!deleted) {
+    throw new NotFoundError("Short URL not found");
+  }
+
+  res.status(200).json({ message: "Short URL deleted successfully" });
 });
