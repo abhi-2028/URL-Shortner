@@ -56,9 +56,14 @@ export const createCustomShortUrl = wrapAsync(async (req, res) => {
 
 export const getAllUserUrls = wrapAsync(async (req, res) => {
   const appUrl = getAppUrl();
-  const docs = await getUrlsByUserId(req.user._id);
+  const { search = "", page = 1, limit = 5 } = req.query;
+  const { urls: docs, pagination } = await getUrlsByUserId(req.user._id, {
+    search,
+    page,
+    limit,
+  });
   const urls = docs.map((item) => formatUrlDoc(item, appUrl));
-  res.status(200).json({ urls });
+  res.status(200).json({ urls, pagination });
 });
 
 export const updateShortUrl = wrapAsync(async (req, res) => {

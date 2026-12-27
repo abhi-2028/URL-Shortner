@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MousePointerClick, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, MousePointerClick, Search, Trash2, X } from 'lucide-react';
 import { getAllUserUrls } from '../api/user.api.js';
 import { deleteShortUrl, toggleShortUrlStatus, updateShortUrl } from '../api/shortUrl.api.js';
 import EditUrlModal from './EditUrlModal.jsx';
 import QrCodeModal from './QrCodeModal.jsx';
 import UrlActionsMenu from './UrlActionsMenu.jsx';
+
+const PAGE_LIMIT = 5;
 
 const getLinkStatus = (item) => {
   if (item.expiresAt && new Date(item.expiresAt) <= new Date()) {
@@ -34,15 +36,28 @@ const getLinkStatus = (item) => {
 
 const UserUrl = () => {
   const [copiedId, setCopiedId] = useState(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+
   const [qrItem, setQrItem] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
 
   const queryClient = useQueryClient();
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['userUrls'],
-    queryFn: getAllUserUrls,
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading, isFetching, isError, error } = useQuery({
+    queryKey: ['userUrls', { search: debouncedSearch, page, limit: PAGE_LIMIT }],
+    queryFn: () => getAllUserUrls({ search: debouncedSearch, page, limit: PAGE_LIMIT }),
+    placeholderData: keepPreviousData,
     refetchInterval: 30000,
     staleTime: 0,
   });
@@ -64,13 +79,9 @@ const UserUrl = () => {
 
   const deleteMutation = useMutation({
     mutationFn: deleteShortUrl,
-    onSuccess: (_data, deletedId) => {
+    onSuccess: () => {
       setDeletingItem(null);
-      queryClient.setQueryData(['userUrls'], (current) =>
-        current
-          ? { ...current, urls: current.urls.filter((item) => item.id !== deletedId) }
-          : current,
-      );
+      queryClient.invalidateQueries({ queryKey: ['userUrls'] });
     },
   });
 
@@ -81,20 +92,59 @@ const UserUrl = () => {
   };
 
   const urls = data?.urls || [];
+  const pagination = data?.pagination || {
+    page,
+    limit: PAGE_LIMIT,
+    total: urls.length,
+    totalPages: 1,
+  };
+
+  useEffect(() => {
+    if (page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [page, pagination.totalPages]);
+
   const mutationError =
     (toggleMutation.isError && `Could not update status: ${toggleMutation.error.message}`) ||
-    (deleteMutation.isError && !deletingItem && `Could not delete the short URL: ${deleteMutation.error.message}`) ||
+    (deleteMutation.isError &&
+      !deletingItem &&
+      `Could not delete the short URL: ${deleteMutation.error.message}`) ||
     '';
 
   return (
     <section className="mt-8 space-y-3.5 border-t border-slate-200 pt-6">
-      <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold text-slate-900">Your URLs</h2>
-        {!isLoading && !isError && (
-          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-            {urls.length}
-          </span>
-        )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-semibold text-slate-900">Your URLs</h2>
+          {!isLoading && !isError && (
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+              {pagination.total}
+            </span>
+          )}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by URL or slug..."
+            aria-label="Search your short URLs"
+            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {isLoading ? (
@@ -105,7 +155,9 @@ const UserUrl = () => {
         </div>
       ) : urls.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center text-sm text-slate-500">
-          You haven&apos;t created any shortened URLs yet.
+          {debouncedSearch
+            ? `No URLs matched "${debouncedSearch}".`
+            : "You haven't created any shortened URLs yet."}
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -118,7 +170,7 @@ const UserUrl = () => {
             </p>
           )}
 
-          <div className="max-h-80 overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -204,6 +256,34 @@ const UserUrl = () => {
                 })}
               </tbody>
             </table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600">
+            <span>
+              Page <span className="font-medium text-slate-900">{pagination.page}</span> of{' '}
+              <span className="font-medium text-slate-900">{pagination.totalPages}</span>
+              {isFetching && ' · Updating...'}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={pagination.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       )}
