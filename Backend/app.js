@@ -11,6 +11,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import {attachUser} from "./src/utils/attachUser.js";
 import mongoose from "mongoose";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 dotenv.config();
 
@@ -80,4 +82,11 @@ const startServer = async () => {
   }
 };
 
-startServer();
+export default app;
+
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  startServer();
+}
