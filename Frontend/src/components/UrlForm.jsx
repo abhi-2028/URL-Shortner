@@ -27,6 +27,8 @@ const UrlForm = () => {
     try {
       const generated = await createShortUrl(url.trim(), isAuthenticated ? customSlug : '');
       setShortUrl(generated);
+      setUrl('');
+      setCustomSlug('');
       queryClient.invalidateQueries({ queryKey: ['userUrls'] });
     } catch (err) {
       setError(err.message || 'Could not create short URL.');

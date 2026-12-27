@@ -1,26 +1,55 @@
 import { generateNanoId } from "../utils/helper.js";
-import { getCustomShortUrl, saveShortUrl } from "../dao/shortUrl.js";
-import { BadRequestError, ConflictError } from "../utils/errorHandler.js";
+import { getCustomShortUrl, saveShortUrl, updateUrlById } from "../dao/shortUrl.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../utils/errorHandler.js";
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
 const RESERVED_SLUGS = new Set(["auth", "dashboard", "api", "health"]);
 
-const resolveShortCode = async (slug) => {
-  const customSlug = typeof slug === "string" ? slug.trim() : "";
-  if (customSlug) {
-    if (!SLUG_REGEX.test(customSlug)) {
-      throw new BadRequestError(
-        "Slug must be 2-40 characters using only letters, numbers, '-' or '_'",
-      );
-    }
-    if (RESERVED_SLUGS.has(customSlug.toLowerCase())) {
-      throw new BadRequestError("This custom slug is reserved");
-    }
+export const validateHttpUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") {
+    throw new BadRequestError("URL is required");
+  }
 
-    const exists = await getCustomShortUrl(customSlug);
-    if (exists) {
-      throw new ConflictError("Custom short URL already exists");
-    }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new BadRequestError("Invalid URL format");
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new BadRequestError("Only http and https URLs are allowed");
+  }
+
+  return parsed.toString();
+};
+
+const validateCustomSlug = async (rawSlug, excludeId = null) => {
+  const customSlug = typeof rawSlug === "string" ? rawSlug.trim() : "";
+  if (!customSlug) {
+    return "";
+  }
+
+  if (!SLUG_REGEX.test(customSlug)) {
+    throw new BadRequestError(
+      "Slug must be 2-40 characters using only letters, numbers, '-' or '_'",
+    );
+  }
+  if (RESERVED_SLUGS.has(customSlug.toLowerCase())) {
+    throw new BadRequestError("This custom slug is reserved");
+  }
+
+  const exists = await getCustomShortUrl(customSlug);
+  if (exists && (!excludeId || String(exists._id) !== String(excludeId))) {
+    throw new ConflictError("Custom short URL already exists");
+  }
+
+  return customSlug;
+};
+
+const resolveShortCode = async (slug) => {
+  const customSlug = await validateCustomSlug(slug);
+  if (customSlug) {
     return customSlug;
   }
 
@@ -41,4 +70,31 @@ export const createShortUrlWithUser = async (url, userId, slug = null) => {
   const shortUrl = await resolveShortCode(slug);
   await saveShortUrl(shortUrl, url, userId);
   return shortUrl;
+};
+
+export const updateUserShortUrl = async (id, userId, payload = {}) => {
+  const updates = {};
+
+  if (payload.url !== undefined) {
+    updates.full = validateHttpUrl(payload.url);
+  }
+
+  if (payload.slug !== undefined) {
+    const validatedSlug = await validateCustomSlug(payload.slug, id);
+    if (!validatedSlug) {
+      throw new BadRequestError("Short slug cannot be empty");
+    }
+    updates.short = validatedSlug;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new BadRequestError("No valid fields provided for update");
+  }
+
+  const updated = await updateUrlById(id, userId, updates);
+  if (!updated) {
+    throw new NotFoundError("Short URL not found");
+  }
+
+  return updated;
 };
