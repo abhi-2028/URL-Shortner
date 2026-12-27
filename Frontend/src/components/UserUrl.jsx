@@ -2,10 +2,35 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MousePointerClick, Trash2 } from 'lucide-react';
 import { getAllUserUrls } from '../api/user.api.js';
-import { deleteShortUrl, updateShortUrl } from '../api/shortUrl.api.js';
+import { deleteShortUrl, toggleShortUrlStatus, updateShortUrl } from '../api/shortUrl.api.js';
 import EditUrlModal from './EditUrlModal.jsx';
 import QrCodeModal from './QrCodeModal.jsx';
 import UrlActionsMenu from './UrlActionsMenu.jsx';
+
+const getLinkStatus = (item) => {
+  if (item.expiresAt && new Date(item.expiresAt) <= new Date()) {
+    return {
+      label: 'Expired',
+      dotClass: 'bg-amber-500',
+      badgeClass: 'bg-amber-50 text-amber-700 ring-amber-200/80',
+      isExpired: true,
+    };
+  }
+  if (item.isActive === false) {
+    return {
+      label: 'Paused',
+      dotClass: 'bg-slate-400',
+      badgeClass: 'bg-slate-100 text-slate-600 ring-slate-200',
+      isExpired: false,
+    };
+  }
+  return {
+    label: 'Active',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80',
+    isExpired: false,
+  };
+};
 
 const UserUrl = () => {
   const [copiedId, setCopiedId] = useState(null);
@@ -20,6 +45,13 @@ const UserUrl = () => {
     queryFn: getAllUserUrls,
     refetchInterval: 30000,
     staleTime: 0,
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }) => toggleShortUrlStatus(id, isActive),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userUrls'] });
+    },
   });
 
   const editMutation = useMutation({
@@ -49,6 +81,10 @@ const UserUrl = () => {
   };
 
   const urls = data?.urls || [];
+  const mutationError =
+    (toggleMutation.isError && `Could not update status: ${toggleMutation.error.message}`) ||
+    (deleteMutation.isError && !deletingItem && `Could not delete the short URL: ${deleteMutation.error.message}`) ||
+    '';
 
   return (
     <section className="mt-8 space-y-3.5 border-t border-slate-200 pt-6">
@@ -73,12 +109,12 @@ const UserUrl = () => {
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
-          {deleteMutation.isError && !deletingItem && (
+          {mutationError && (
             <p
               role="alert"
               className="border-b border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700"
             >
-              Could not delete the short URL: {deleteMutation.error.message}
+              {mutationError}
             </p>
           )}
 
@@ -87,12 +123,16 @@ const UserUrl = () => {
               <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5">Short Link &amp; Destination</th>
+                  <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">Clicks</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {urls.map((item) => {
+                  const status = getLinkStatus(item);
+                  const isTogglingThis =
+                    toggleMutation.isPending && toggleMutation.variables?.id === item.id;
                   const isDeletingThis =
                     deleteMutation.isPending && deleteMutation.variables === item.id;
 
@@ -113,6 +153,21 @@ const UserUrl = () => {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} />
+                          {status.label}
+                        </span>
+                        {item.expiresAt && (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {status.isExpired ? 'Expired ' : 'Exp '}
+                            {new Date(item.expiresAt).toLocaleDateString()}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3">
                         <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                           <MousePointerClick className="h-3 w-3 text-indigo-500" />
                           {item.clicks}
@@ -123,9 +178,17 @@ const UserUrl = () => {
                         <UrlActionsMenu
                           item={item}
                           isCopied={copiedId === item.id}
+                          isExpired={status.isExpired}
+                          isToggling={isTogglingThis}
                           isDeleting={isDeletingThis}
                           onCopy={() => handleCopy(item.shortUrl, item.id)}
                           onOpenQr={() => setQrItem(item)}
+                          onToggleStatus={() =>
+                            toggleMutation.mutate({
+                              id: item.id,
+                              isActive: item.isActive === false,
+                            })
+                          }
                           onEdit={() => {
                             editMutation.reset();
                             setEditingItem(item);

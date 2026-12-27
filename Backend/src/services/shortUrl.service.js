@@ -60,15 +60,30 @@ const resolveShortCode = async (slug) => {
   return shortUrl;
 };
 
+export const parseExpiresAt = (expiresAt) => {
+  if (expiresAt === null || expiresAt === undefined || expiresAt === "") {
+    return null;
+  }
+  const parsed = new Date(expiresAt);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new BadRequestError("Invalid expiration date");
+  }
+  if (parsed <= new Date()) {
+    throw new BadRequestError("Expiration date must be in the future");
+  }
+  return parsed;
+};
+
 export const createShortUrlWithoutUser = async (url, slug = null) => {
   const shortUrl = await resolveShortCode(slug);
   await saveShortUrl(shortUrl, url);
   return shortUrl;
 };
 
-export const createShortUrlWithUser = async (url, userId, slug = null) => {
+export const createShortUrlWithUser = async (url, userId, slug = null, expiresAt = null) => {
   const shortUrl = await resolveShortCode(slug);
-  await saveShortUrl(shortUrl, url, userId);
+  const validExpiresAt = parseExpiresAt(expiresAt);
+  await saveShortUrl(shortUrl, url, userId, validExpiresAt);
   return shortUrl;
 };
 
@@ -85,6 +100,17 @@ export const updateUserShortUrl = async (id, userId, payload = {}) => {
       throw new BadRequestError("Short slug cannot be empty");
     }
     updates.short = validatedSlug;
+  }
+
+  if (payload.expiresAt !== undefined) {
+    updates.expiresAt = parseExpiresAt(payload.expiresAt);
+  }
+
+  if (payload.isActive !== undefined) {
+    if (typeof payload.isActive !== "boolean") {
+      throw new BadRequestError("isActive boolean is required");
+    }
+    updates.isActive = payload.isActive;
   }
 
   if (Object.keys(updates).length === 0) {

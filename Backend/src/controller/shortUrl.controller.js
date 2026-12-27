@@ -19,6 +19,8 @@ const formatUrlDoc = (item, appUrl) => ({
   short: item.short,
   shortUrl: `${appUrl}/${item.short}`,
   clicks: item.clicks,
+  isActive: item.isActive ?? true,
+  expiresAt: item.expiresAt ?? null,
   createdAt: item.createdAt,
 });
 
@@ -27,7 +29,7 @@ export const createShortUrl = wrapAsync(async (req, res) => {
   const normalizedUrl = validateHttpUrl(data.url);
 
   const shortUrl = req.user
-    ? await createShortUrlWithUser(normalizedUrl, req.user._id, data.slug)
+    ? await createShortUrlWithUser(normalizedUrl, req.user._id, data.slug, data.expiresAt)
     : await createShortUrlWithoutUser(normalizedUrl);
 
   res.status(201).json({ url: `${getAppUrl()}/${shortUrl}` });
@@ -44,10 +46,10 @@ export const redirectFromShortUrl = wrapAsync(async (req, res) => {
 });
 
 export const createCustomShortUrl = wrapAsync(async (req, res) => {
-  const { url, slug } = req.body || {};
+  const { url, slug, expiresAt } = req.body || {};
   const normalizedUrl = validateHttpUrl(url);
   const shortUrl = req.user
-    ? await createShortUrlWithUser(normalizedUrl, req.user._id, slug)
+    ? await createShortUrlWithUser(normalizedUrl, req.user._id, slug, expiresAt)
     : await createShortUrlWithoutUser(normalizedUrl, slug);
   res.status(201).json({ url: `${getAppUrl()}/${shortUrl}` });
 });

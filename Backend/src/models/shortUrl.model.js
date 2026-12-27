@@ -15,6 +15,15 @@ const shortUrlSchema = new mongoose.Schema({
         required: true,
         default: 0
     },
+    isActive: {
+        type: Boolean,
+        required: true,
+        default: true
+    },
+    expiresAt: {
+        type: Date,
+        default: null
+    },
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",

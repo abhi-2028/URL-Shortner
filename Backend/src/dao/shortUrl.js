@@ -1,11 +1,12 @@
 import urlSchema from "./../models/shortUrl.model.js";
 import { ConflictError } from "../utils/errorHandler.js";
 
-export const saveShortUrl = async (shortUrl, longUrl, userId) => {
+export const saveShortUrl = async (shortUrl, longUrl, userId, expiresAt = null) => {
   try {
     const newUrl = new urlSchema({
       full: longUrl,
       short: shortUrl,
+      expiresAt: expiresAt || null,
     });
     if (userId) {
       newUrl.user = userId;
@@ -20,8 +21,17 @@ export const saveShortUrl = async (shortUrl, longUrl, userId) => {
 };
 
 export const getShortUrl = async (shortUrl) => {
+  const now = new Date();
   const url = await urlSchema.findOneAndUpdate(
-    { short: shortUrl },
+    {
+      short: shortUrl,
+      isActive: { $ne: false },
+      $or: [
+        { expiresAt: null },
+        { expiresAt: { $exists: false } },
+        { expiresAt: { $gt: now } },
+      ],
+    },
     { $inc: { clicks: 1 } },
     { returnDocument: "after" },
   );
