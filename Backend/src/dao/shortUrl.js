@@ -23,7 +23,7 @@ export const getShortUrl = async (shortUrl) => {
   const url = await urlSchema.findOneAndUpdate(
     { short: shortUrl },
     { $inc: { clicks: 1 } },
-    { returnDocument: true },
+    { returnDocument: "after" },
   );
   return url;
 };
@@ -34,6 +34,21 @@ export const getCustomShortUrl = async (slug) => {
 
 export const getUrlsByUserId = async (userId) => {
   return await urlSchema.find({ user: userId }).sort({ createdAt: -1 });
+};
+
+export const updateUrlById = async (id, userId, updates) => {
+  try {
+    return await urlSchema.findOneAndUpdate(
+      { _id: id, user: userId },
+      { $set: updates },
+      { returnDocument: "after" },
+    );
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new ConflictError("Custom short URL already exists");
+    }
+    throw new Error(error);
+  }
 };
 
 export const deleteUrlById = async (id, userId) => {
