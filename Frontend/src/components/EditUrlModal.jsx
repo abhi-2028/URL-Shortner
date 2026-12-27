@@ -73,20 +73,20 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
       aria-modal="true"
       aria-label="Edit short URL"
       onClick={() => !isSaving && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-[1px] sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-slate-900">Edit short link</h3>
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
             aria-label="Close edit modal"
-            className="cursor-pointer rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -103,7 +103,7 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
               value={destinationUrl}
               onChange={(e) => setDestinationUrl(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
             />
           </div>
 
@@ -117,12 +117,12 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-1 flex items-center justify-between gap-2">
               <label htmlFor="edit-expires-input" className="text-xs font-medium text-slate-700">
                 Expires at <span className="font-normal text-slate-400">(optional)</span>
               </label>
@@ -144,29 +144,29 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
               min={getMinDateTimeLocal()}
               onChange={(e) => setExpiresAt(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
             />
           </div>
 
           {displayedError && (
-            <p role="alert" className="rounded-md bg-red-50 p-2.5 text-xs text-red-700">
+            <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
               {displayedError}
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+              className="min-h-10 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 sm:min-h-0"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="cursor-pointer rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-10 cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
             >
               {isSaving ? 'Saving...' : 'Save changes'}
             </button>

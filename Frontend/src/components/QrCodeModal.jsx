@@ -33,50 +33,50 @@ const QrCodeModal = ({ url, filename = 'short-url-qr.png', onClose }) => {
       aria-modal="true"
       aria-label="QR Code Preview"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-[1px] sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xl"
+        className="max-h-[94dvh] w-full max-w-xs overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 text-center shadow-xl sm:p-6"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-slate-900">QR Code</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close QR modal"
-            className="cursor-pointer rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-1 truncate text-left text-xs text-slate-500" title={url}>
+        <p className="mt-0.5 truncate text-left text-xs text-slate-500" title={url}>
           {url}
         </p>
 
         <div
           ref={canvasWrapRef}
-          className="mx-auto mt-4 inline-flex rounded-lg border border-slate-200 bg-white p-3"
+          className="mx-auto mt-3 inline-flex max-w-full rounded-lg border border-slate-200 bg-white p-2 sm:mt-4 sm:p-3 [&_canvas]:!h-32 [&_canvas]:!w-32 sm:[&_canvas]:!h-44 sm:[&_canvas]:!w-44 [@media(max-height:460px)]:!mt-2.5 [@media(max-height:460px)]:[&_canvas]:!h-32 [@media(max-height:460px)]:[&_canvas]:!w-32"
         >
-          <QRCodeCanvas value={url} size={192} marginSize={2} level="M" />
+          <QRCodeCanvas value={url} size={176} marginSize={2} level="M" />
         </div>
 
-        <div className="mt-5 flex items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-indigo-700"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download PNG
-          </button>
+        <div className="mt-3 flex items-center justify-center gap-2 sm:mt-5 [@media(max-height:460px)]:!mt-3">
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+            className="min-h-9 flex-1 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 sm:flex-none sm:px-4"
           >
             Close
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            className="inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 sm:flex-none sm:px-4"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download PNG
           </button>
         </div>
       </div>

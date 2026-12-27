@@ -3,6 +3,12 @@ import { ConflictError } from "../utils/errorHandler.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const SORT_OPTIONS = {
+  newest: { createdAt: -1 },
+  oldest: { createdAt: 1 },
+  clicks: { clicks: -1, createdAt: -1 },
+};
+
 export const saveShortUrl = async (shortUrl, longUrl, userId, expiresAt = null) => {
   try {
     const newUrl = new urlSchema({
@@ -44,21 +50,41 @@ export const getCustomShortUrl = async (slug) => {
   return await urlSchema.findOne({ short: slug });
 };
 
-export const getUrlsByUserId = async (userId, { search = "", page = 1, limit = 5 } = {}) => {
-  const filter = { user: userId };
+export const getUrlsByUserId = async (
+  userId,
+  { search = "", status = "all", sort = "newest", page = 1, limit = 5 } = {},
+) => {
+  const andConditions = [{ user: userId }];
   const trimmedSearch = typeof search === "string" ? search.trim() : "";
 
   if (trimmedSearch) {
     const regex = new RegExp(escapeRegex(trimmedSearch), "i");
-    filter.$or = [{ full: regex }, { short: regex }];
+    andConditions.push({ $or: [{ full: regex }, { short: regex }] });
   }
 
+  const now = new Date();
+  if (status === "active") {
+    andConditions.push({ isActive: { $ne: false } });
+    andConditions.push({
+      $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
+    });
+  } else if (status === "paused") {
+    andConditions.push({ isActive: false });
+    andConditions.push({
+      $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
+    });
+  } else if (status === "expired") {
+    andConditions.push({ expiresAt: { $ne: null, $lte: now } });
+  }
+
+  const filter = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
+  const sortOrder = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 5));
   const skip = (safePage - 1) * safeLimit;
 
   const [urls, total] = await Promise.all([
-    urlSchema.find(filter).sort({ createdAt: -1 }).skip(skip).limit(safeLimit),
+    urlSchema.find(filter).sort(sortOrder).skip(skip).limit(safeLimit),
     urlSchema.countDocuments(filter),
   ]);
 
