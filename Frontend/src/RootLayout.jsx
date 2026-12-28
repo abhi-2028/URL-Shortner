@@ -1,7 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import Navbar from "./components/Navbar.jsx";
 import { useDispatch } from "react-redux";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { getCurrentUser } from "./api/user.api.js";
 import { login } from "./store/slice/authSlice.js";
 import { useQuery } from "@tanstack/react-query";
@@ -24,7 +24,15 @@ const RootLayout = () => {
         <div className="flex min-h-screen flex-col bg-slate-50">
             <Navbar />
             <main className="flex-1">
-                <Outlet />
+                <Suspense
+                    fallback={
+                        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-slate-500">
+                            Loading...
+                        </div>
+                    }
+                >
+                    <Outlet />
+                </Suspense>
             </main>
             <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
                 <p>

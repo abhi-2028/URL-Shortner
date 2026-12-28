@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, MousePointerClick, Search, X } from 'lucide-react';
 import { getAllUserUrls } from '../api/user.api.js';
 import { deleteShortUrl, toggleShortUrlStatus, updateShortUrl } from '../api/shortUrl.api.js';
-import DeleteUrlModal from './DeleteUrlModal.jsx';
-import EditUrlModal from './EditUrlModal.jsx';
-import QrCodeModal from './QrCodeModal.jsx';
 import Toast from './Toast.jsx';
 import UrlActionsMenu from './UrlActionsMenu.jsx';
 import UrlMobileCard from './UrlMobileCard.jsx';
+
+const DeleteUrlModal = lazy(() => import('./DeleteUrlModal.jsx'));
+const EditUrlModal = lazy(() => import('./EditUrlModal.jsx'));
+const QrCodeModal = lazy(() => import('./QrCodeModal.jsx'));
 
 const PAGE_LIMIT = 5;
 
@@ -435,31 +436,37 @@ const UserUrl = () => {
       )}
 
       {qrItem && (
-        <QrCodeModal
-          url={qrItem.shortUrl}
-          filename={`${qrItem.short}-qr.png`}
-          onClose={() => setQrItem(null)}
-        />
+        <Suspense fallback={null}>
+          <QrCodeModal
+            url={qrItem.shortUrl}
+            filename={`${qrItem.short}-qr.png`}
+            onClose={() => setQrItem(null)}
+          />
+        </Suspense>
       )}
 
       {editingItem && (
-        <EditUrlModal
-          item={editingItem}
-          isSaving={editMutation.isPending}
-          errorMessage={editMutation.isError ? editMutation.error.message : ''}
-          onSave={({ id, updates }) => editMutation.mutate({ id, updates })}
-          onClose={() => setEditingItem(null)}
-        />
+        <Suspense fallback={null}>
+          <EditUrlModal
+            item={editingItem}
+            isSaving={editMutation.isPending}
+            errorMessage={editMutation.isError ? editMutation.error.message : ''}
+            onSave={({ id, updates }) => editMutation.mutate({ id, updates })}
+            onClose={() => setEditingItem(null)}
+          />
+        </Suspense>
       )}
 
       {deletingItem && (
-        <DeleteUrlModal
-          item={deletingItem}
-          isDeleting={deleteMutation.isPending}
-          errorMessage={deleteMutation.isError ? deleteMutation.error.message : ''}
-          onConfirm={() => deleteMutation.mutate(deletingItem.id)}
-          onClose={() => setDeletingItem(null)}
-        />
+        <Suspense fallback={null}>
+          <DeleteUrlModal
+            item={deletingItem}
+            isDeleting={deleteMutation.isPending}
+            errorMessage={deleteMutation.isError ? deleteMutation.error.message : ''}
+            onConfirm={() => deleteMutation.mutate(deletingItem.id)}
+            onClose={() => setDeletingItem(null)}
+          />
+        </Suspense>
       )}
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
