@@ -45,15 +45,6 @@ export const redirectFromShortUrl = wrapAsync(async (req, res) => {
   }
 });
 
-export const createCustomShortUrl = wrapAsync(async (req, res) => {
-  const { url, slug, expiresAt } = req.body || {};
-  const normalizedUrl = validateHttpUrl(url);
-  const shortUrl = req.user
-    ? await createShortUrlWithUser(normalizedUrl, req.user._id, slug, expiresAt)
-    : await createShortUrlWithoutUser(normalizedUrl, slug);
-  res.status(201).json({ url: `${getAppUrl()}/${shortUrl}` });
-});
-
 export const getAllUserUrls = wrapAsync(async (req, res) => {
   const appUrl = getAppUrl();
   const { search = "", status = "all", sort = "newest", page = 1, limit = 5 } = req.query;

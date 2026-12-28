@@ -13,12 +13,15 @@ build/
 coverage/
 .cache/
 .next/
+.vite/
+.eslintcache
 
 *.log
 *.tmp
 
 .vscode/
 .idea/
+.tsupgrader/
 *.swp
 
 .DS_Store

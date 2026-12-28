@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { QrCode } from 'lucide-react';
-import QrCodeModal from './QrCodeModal.jsx';
+
+const QrCodeModal = lazy(() => import('./QrCodeModal.jsx'));
 
 const QrCodeButton = ({ url, filename = 'short-url-qr.png', className = '' }) => {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,11 @@ const QrCodeButton = ({ url, filename = 'short-url-qr.png', className = '' }) =>
         QR Code
       </button>
 
-      {open && <QrCodeModal url={url} filename={filename} onClose={() => setOpen(false)} />}
+      {open && (
+        <Suspense fallback={null}>
+          <QrCodeModal url={url} filename={filename} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 };

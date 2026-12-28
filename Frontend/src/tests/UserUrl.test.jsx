@@ -75,7 +75,9 @@ describe('UserUrl', () => {
     await user.click(moreButtons[0]);
 
     await user.click(screen.getByRole('menuitem', { name: /delete/i }));
-    expect(screen.getByRole('dialog', { name: /confirm delete short url/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: /confirm delete short url/i }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
     await waitFor(() => {
