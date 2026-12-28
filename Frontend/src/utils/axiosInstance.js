@@ -6,60 +6,79 @@ const configuredBaseUrl = import.meta.env.DEV
 
 const BASE_URL = configuredBaseUrl.replace(/\/+$/, '');
 
+const AUTH_NO_REFRESH_PATHS = [
+    '/api/auth/login',
+    '/api/auth/register',
+    '/api/auth/refresh',
+    '/api/auth/logout',
+];
+
+const shouldAttemptRefresh = (config) => {
+    if (!config || config._retry || config._skipAuthRefresh) {
+        return false;
+    }
+    const url = config.url || '';
+    return !AUTH_NO_REFRESH_PATHS.some((path) => url.includes(path));
+};
+
+const formatAxiosError = (error) => {
+    if (!error?.response && error && 'status' in error && 'message' in error) {
+        return error;
+    }
+    return {
+        message: error?.response?.data?.message || error?.message || 'Unknown error occurred',
+        status: error?.response?.status,
+        data: error?.response?.data,
+    };
+};
+
 const axiosInstance = axios.create({
     baseURL: BASE_URL,
     timeout: 10000,
     withCredentials: true,
 });
 
+let refreshPromise = null;
+
 // Response interceptor
 axiosInstance.interceptors.response.use(
-    (response) => {
-        // Any status code within the range of 2xx
-        return response;
-    },
-    (error) => {
-        // Handle different types of errors
+    (response) => response,
+    async (error) => {
         if (error.response) {
-            // The server responded with a status code outside the 2xx range
             const { status, data } = error.response;
-            
-            switch (status) {
-                case 400:
-                    console.error("Bad Request:", data);
-                    break;
-                case 401:
-                    console.error("Unauthorized:", data);
-                    // You could redirect to login page or refresh token here
-                    break;
-                case 403:
-                    console.error("Forbidden:", data);
-                    break;
-                case 404:
-                    console.error("Not Found:", data);
-                    break;
-                case 500:
-                    console.error("Server Error:", data);
-                    break;
-                default:
-                    console.error(`Error (${status}):`, data);
+
+            if (status === 401 && shouldAttemptRefresh(error.config)) {
+                const originalRequest = error.config;
+                originalRequest._retry = true;
+
+                try {
+                    if (!refreshPromise) {
+                        refreshPromise = axiosInstance
+                            .post('/api/auth/refresh', undefined, { _skipAuthRefresh: true })
+                            .finally(() => {
+                                refreshPromise = null;
+                            });
+                    }
+                    await refreshPromise;
+                    return axiosInstance(originalRequest);
+                } catch (refreshError) {
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('auth:session-expired'));
+                    }
+                    return Promise.reject(formatAxiosError(refreshError));
+                }
+            }
+
+            if (status >= 500) {
+                console.error(`Error (${status}):`, data);
             }
         } else if (error.request) {
-            // The request was made but no response was received
-            console.error("Network Error: No response received", error.request);
+            console.error('Network Error: No response received', error.request);
         } else {
-            // Something happened in setting up the request
-            console.error("Error:", error.message);
+            console.error('Error:', error.message);
         }
 
-        // You can customize the error object before rejecting
-        return Promise.reject({
-            // isAxiosError: true,
-            message: error.response?.data?.message || error.message || "Unknown error occurred",
-            status: error.response?.status,
-            data: error.response?.data,
-            // originalError: error
-        });
+        return Promise.reject(formatAxiosError(error));
     }
 );
 

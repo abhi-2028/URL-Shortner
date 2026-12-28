@@ -161,4 +161,82 @@ describe("URL Shortener API", () => {
     const meAfterLogout = await agent.get("/api/auth/me");
     assert.equal(meAfterLogout.status, 401);
   });
+
+  it("rotates refresh tokens, detects token reuse, blocks token-type confusion, and revokes on logout", async () => {
+    const email = "rotate@example.com";
+    const regRes = await request(app).post("/api/auth/register").send({
+      name: "Rotate User",
+      email,
+      password: "Password123!",
+    });
+    assert.equal(regRes.status, 201);
+
+    const initialCookies = regRes.headers["set-cookie"] || [];
+    const extractCookieValue = (cookies, name) => {
+      const match = cookies.find((c) => c.startsWith(`${name}=`));
+      return match ? match.split(";")[0].slice(name.length + 1) : null;
+    };
+
+    const refreshCookie1 = extractCookieValue(initialCookies, "refreshToken");
+    const accessCookie1 = extractCookieValue(initialCookies, "accessToken");
+    assert.ok(refreshCookie1, "expected refreshToken cookie on register");
+    assert.ok(accessCookie1, "expected accessToken cookie on register");
+
+    // Refresh token cannot be substituted as accessToken
+    const confusedRes = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", [`accessToken=${refreshCookie1}`]);
+    assert.equal(confusedRes.status, 401);
+
+    // Rotate refresh token -> receives new access + refresh cookies
+    const refreshRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${refreshCookie1}`]);
+    assert.equal(refreshRes.status, 200);
+    assert.equal(refreshRes.body.user.email, email);
+
+    const rotatedCookies = refreshRes.headers["set-cookie"] || [];
+    const refreshCookie2 = extractCookieValue(rotatedCookies, "refreshToken");
+    const accessCookie2 = extractCookieValue(rotatedCookies, "accessToken");
+    assert.ok(refreshCookie2);
+    assert.ok(accessCookie2);
+    assert.notEqual(refreshCookie2, refreshCookie1);
+
+    // Rotated access token authenticates /api/auth/me
+    const meWithRotated = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", [`accessToken=${accessCookie2}`]);
+    assert.equal(meWithRotated.status, 200);
+
+    // Replaying already-used refreshCookie1 triggers family revocation
+    const replayRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${refreshCookie1}`]);
+    assert.equal(replayRes.status, 401);
+
+    // Because family was revoked on reuse, refreshCookie2 is also rejected
+    const revokedNewRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${refreshCookie2}`]);
+    assert.equal(revokedNewRes.status, 401);
+
+    // Fresh login creates a new session family, and logout revokes it
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email,
+      password: "Password123!",
+    });
+    assert.equal(loginRes.status, 200);
+    const loginRefresh = extractCookieValue(loginRes.headers["set-cookie"] || [], "refreshToken");
+    assert.ok(loginRefresh);
+
+    const logoutRes = await request(app)
+      .post("/api/auth/logout")
+      .set("Cookie", [`refreshToken=${loginRefresh}`]);
+    assert.equal(logoutRes.status, 200);
+
+    const refreshAfterLogout = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${loginRefresh}`]);
+    assert.equal(refreshAfterLogout.status, 401);
+  });
 });
