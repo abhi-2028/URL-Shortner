@@ -10,15 +10,22 @@ export const registerUser = async (name, email, password) => {
     return data;
 };
 
+export const refreshSession = async () => {
+    const { data } = await axiosInstance.post('/api/auth/refresh', undefined, {
+        _skipAuthRefresh: true,
+    });
+    return data;
+};
+
 export const logoutUser = async () => {
     const { data } = await axiosInstance.post('/api/auth/logout');
     return data;
-}
+};
 
 export const getCurrentUser = async () => {
     const { data } = await axiosInstance.get('/api/auth/me');
     return data;
-}
+};
 
 export const getAllUserUrls = async ({
     search = '',
@@ -31,4 +38,4 @@ export const getAllUserUrls = async ({
         params: { search, status, sort, page, limit },
     });
     return data;
-}
+};
