@@ -6,7 +6,7 @@ import {
   logoutUserService,
 } from "../services/auth.service.js";
 import { cookieOptions, refreshCookieOptions } from "../config/config.js";
-import { BadRequestError } from "../utils/errorHandler.js";
+import { BadRequestError, UnauthorizedError } from "../utils/errorHandler.js";
 
 const formatAuthUser = (user) => ({
   id: user._id,
@@ -84,7 +84,9 @@ export const refreshSession = wrapAsync(async (req, res) => {
       user: formatAuthUser(user),
     });
   } catch (error) {
-    clearAuthCookies(res);
+    if (error instanceof UnauthorizedError) {
+      clearAuthCookies(res);
+    }
     throw error;
   }
 });
