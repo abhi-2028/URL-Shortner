@@ -79,7 +79,7 @@ export const getUrlsByUserId = async (
 
   const filter = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
   const sortOrder = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safePage = Math.min(1000, Math.max(1, Number.parseInt(page, 10) || 1));
   const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 5));
   const skip = (safePage - 1) * safeLimit;
 

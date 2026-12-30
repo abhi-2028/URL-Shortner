@@ -47,7 +47,13 @@ export const redirectFromShortUrl = wrapAsync(async (req, res) => {
 
 export const getAllUserUrls = wrapAsync(async (req, res) => {
   const appUrl = getAppUrl();
-  const { search = "", status = "all", sort = "newest", page = 1, limit = 5 } = req.query;
+  const {
+    search = "",
+    status = "all",
+    sort = "newest",
+    page = 1,
+    limit = 5,
+  } = req.validatedQuery || req.query;
   const { urls: docs, pagination } = await getUrlsByUserId(req.user._id, {
     search,
     status,

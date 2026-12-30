@@ -9,7 +9,6 @@ import { errorHandler } from "./src/utils/errorHandler.js";
 import { redirectFromShortUrl } from "./src/controller/shortUrl.controller.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { attachUser } from "./src/utils/attachUser.js";
 import mongoose from "mongoose";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +30,6 @@ app.use(
 app.use(express.json({ limit: "10kb"}));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
-app.use(attachUser);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/create", shortUrlRoutes);
