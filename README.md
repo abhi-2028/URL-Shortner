@@ -1,6 +1,8 @@
-# URL Shortener
+# Shortli
 
-A full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API and a mobile-first **React 19 + Vite** client. Supports anonymous shortening, first-party `httpOnly` JWT cookie auth, custom slugs, QR code PNG downloads, link expiration, pause/resume controls, editing/deletion, and dashboard search/filtering/pagination.
+**Short links. More possibilities.**
+
+A simpler way to shorten, manage, and share your links. Shortli is a full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API and a minimalist, mobile-first **React 19 + Vite** workspace.
 
 - **Live App (Vercel):** https://url-sml.vercel.app
 - **API Base (Render):** https://url-shortner-backend-zaeh.onrender.com
@@ -10,18 +12,19 @@ A full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API
 
 ## Features
 
-- **Public Shortening (`/`):** Generate 7-character `nanoid` short links without signing in, with instant Copy and QR Code preview/download.
+- **Public Shortening (`/`):** Generate 7-character `nanoid` short links without signing in, with instant Copy (plus error/fallback handling) and client-side QR code PNG export.
 - **Custom Slugs & Expiration:** Authenticated users can define custom aliases (`2–40` alphanumeric, `-`, or `_` characters) with reserved-route protection (`auth`, `dashboard`, `not-found`, `api`, `health`) and optional future expiration timestamps (`expiresAt`).
-- **Cookie-Based Auth:** Sign up, sign in, and log out via `httpOnly` JWT cookies (`1h` expiry, `sameSite: "lax"`). Passwords are hashed asynchronously on Node's libuv worker threads using `crypto.scrypt` (with automatic backward compatibility for legacy `bcryptjs` hashes).
-- **Mobile-First Protected Dashboard (`/dashboard`):**
-  - TanStack Router `beforeLoad` guard validates `/api/auth/me` via TanStack Query cache before rendering.
-  - Responsive layout: compact mobile cards below `768px` and a clean fixed-layout table on tablet/desktop.
+- **Hardened Cookie-Based Auth:** Sign up, sign in, silently refresh, and log out via first-party `httpOnly` JWT cookies (`15m` access token on `/`, `7d` rotating refresh token scoped to `/api/auth` with SHA-256 hashed MongoDB persistence and reuse/family revocation detection). Passwords are hashed asynchronously with `crypto.scrypt` (with automatic backward compatibility for legacy `bcryptjs` hashes).
+- **Protected Shortli Workspace (`/dashboard`):**
+  - TanStack Router `beforeLoad` guard validates `/api/auth/me` via TanStack Query cache before rendering; authenticated visitors to `/auth` redirect straight to `/dashboard`.
+  - Dedicated desktop sidebar + slim mobile header, with real API-backed summary metrics (`Total` / `Matching` links, plus current-page active, paused/expired, and click counts).
+  - Responsive link list: hairline desktop table and dedicated mobile cards below `768px`.
   - **QR Code Generator (`qrcode.react`):** Preview and download any short link as a PNG.
-  - **Pause / Resume, Edit & Delete:** Toggle link active status (`isActive`), edit destination URL/slug/expiry, or permanently delete links with confirmation modals and toast notifications.
-  - **Search, Filter, Sort & Pagination:** Debounced search across destination URLs and slugs, status filtering (`all` / `active` / `paused` / `expired`), sorting (`newest` / `clicks` / `oldest`), and paginated results.
+  - **Pause / Resume, Edit & Delete:** Toggle link active status (`isActive`), edit destination URL/slug/expiry, or permanently delete links with accessible confirmation modals (focus trap, focus restoration, `Escape`, body scroll lock) and toast notifications.
+  - **Search, Filter, Sort & Pagination:** Debounced search across destinations and slugs, status filtering (`all` / `active` / `paused` / `expired`), sorting (`newest` / `clicks` / `oldest`), and bounded paginated results (`page` `1..1000`, `limit` `1..50`).
 - **First-Party Proxy & Short Domain Rewrites:** `Frontend/vercel.json` proxies `/api/:path*` and `/:id` requests through `https://url-sml.vercel.app` to Render so shared links stay short and auth cookies remain first-party across mobile Safari and strict browsers.
-- **Production Hardening:** `helmet` security headers, `10kb` JSON/URL-encoded body caps, IP rate limiting (`express-rate-limit`), server-side `http:`/`https:` URL validation, MongoDB indexing (`short` unique, `user` indexed), `trust proxy`, `/not-found` redirect handling, and graceful `SIGTERM`/`SIGINT` shutdown.
-- **Automated Testing & CI:** Integration test suite (`node --test` + `supertest`) and GitHub Actions workflow running backend API tests (against a `mongo:7` service container) and frontend production builds on every push/PR to `main`.
+- **Production Hardening:** Early `dotenv` bootstrap + startup env validation, centralized Zod request/query validation, `helmet` security headers, `10kb` JSON/URL-encoded body caps, IP rate limiting (`express-rate-limit`), strict `http:`/`https:` URL parsing (rejecting embedded credentials), email case normalization, MongoDB indexing (`short` unique, `user` indexed, TTL index on refresh tokens), `trust proxy`, `/not-found` redirect handling, and graceful `SIGTERM`/`SIGINT` shutdown.
+- **Automated Testing & CI:** Backend integration suite (`node --test` + `supertest` against `mongo:7`) and frontend unit/component suite (`vitest` + React Testing Library) run in GitHub Actions on every push/PR to `main`.
 
 ---
 
@@ -30,8 +33,8 @@ A full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API
 | Layer | Technologies |
 |---|---|
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, TanStack Router, TanStack Query, Redux Toolkit, Axios, `qrcode.react`, `lucide-react` |
-| **Backend** | Node.js (ESM), Express 5, Mongoose 9, MongoDB, `jsonwebtoken`, native `crypto.scrypt` (with `bcryptjs` fallback), `nanoid`, `helmet`, `express-rate-limit` |
-| **Testing & CI** | `node:test`, `supertest`, GitHub Actions (`mongo:7` service container), `autocannon` |
+| **Backend** | Node.js (ESM), Express 5, Mongoose 9, MongoDB, `zod`, `jsonwebtoken`, native `crypto.scrypt` (with `bcryptjs` fallback), `nanoid`, `helmet`, `express-rate-limit` |
+| **Testing & CI** | `node:test`, `supertest`, Vitest, React Testing Library, GitHub Actions (`mongo:7` service container), `autocannon` |
 | **Deployment** | Vercel (Frontend + `/api` & `/:id` rewrites), Render (Backend), MongoDB Atlas (Database) |
 
 ---
@@ -40,37 +43,41 @@ A full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API
 
 ```text
 URL-Shortner/
-├── .github/workflows/ci.yml           # GitHub Actions CI (Backend tests + Frontend build)
+├── .github/workflows/ci.yml           # GitHub Actions CI (Backend tests + Frontend tests & build)
 ├── Backend/
 │   ├── app.js                         # Express app export, middleware, routes, graceful shutdown
 │   ├── tests/
 │   │   └── api.test.js                # Supertest + node:test API integration suite
 │   └── src/
-│       ├── config/
-│       │   ├── config.js              # Environment-aware httpOnly cookie options
-│       │   └── db.config.js           # Mongoose connection setup
+│       ├── config/                    # env.js (dotenv + validation), config.js (cookies), db.config.js
 │       ├── controller/                # Request/response handlers (auth, shortUrl)
-│       ├── dao/                       # MongoDB data-access queries & pagination
-│       ├── middleware/                # authMiddleware (JWT) & rateLimiter (skipped in test env)
-│       ├── models/                    # Mongoose schemas (User, ShortUrl)
+│       ├── dao/                       # MongoDB data-access queries (shortUrl, user, refreshToken)
+│       ├── middleware/                # authMiddleware, validateRequest (Zod), rateLimiter
+│       ├── models/                    # Mongoose schemas (User, ShortUrl, RefreshToken)
 │       ├── routes/                    # /api/auth, /api/create, /api/urls
-│       ├── services/                  # Business logic, slug & expiry validation
-│       └── utils/                     # attachUser, scrypt/bcrypt password adapter, JWT, errorHandler, wrapAsync
+│       ├── services/                  # Business logic, slug/expiry rules, token rotation
+│       ├── utils/                     # attachUser, scrypt/bcrypt adapter, JWT helpers, errorHandler
+│       └── validators/                # schemas.js (Zod request & query schemas)
 └── Frontend/
-    ├── index.html
+    ├── index.html                     # Shortli title, favicon & Open Graph metadata
+    ├── public/                        # favicon.svg, logo-mark.svg, logo.svg
     ├── vercel.json                    # First-party /api proxy, /:id rewrites, SPA fallback
     ├── vite.config.js
     └── src/
         ├── main.jsx                   # Redux Provider, QueryClientProvider, RouterProvider
-        ├── RootLayout.jsx             # Navbar, Outlet, footer, session hydration
+        ├── index.css                  # Tailwind v4 @theme Shortli design tokens
+        ├── RootLayout.jsx             # Marketing Navbar/Footer shell & session-expiry handler
         ├── api/                       # shortUrl.api.js, user.api.js
-        ├── components/                # Navbar, UrlForm, ShortUrlResult, UserUrl, UrlMobileCard,
-        │                              # UrlActionsMenu, QrCodeButton, QrCodeModal, EditUrlModal,
-        │                              # DeleteUrlModal, Toast, LoginForm, RegisterForm
+        ├── hooks/                     # useModalAccessibility.js (focus trap, restore, scroll lock)
+        ├── components/
+        │   ├── ui/                    # BrandMark (s. + shortli), Button, Input
+        │   ├── UserUrl/               # Modular dashboard hooks & UI (table, mobile list, toolbar, stats, pagination)
+        │   └── ...                    # Navbar, Footer, UrlForm, ShortUrlResult, UrlActionsMenu, modals, Toast
         ├── pages/                     # HomePage, AuthPage, DashboardPage, NotFoundPage
-        ├── routing/                   # TanStack Router route tree & checkAuth guard
+        ├── routing/                   # TanStack Router route tree & auth guards
         ├── store/                     # Redux Toolkit store & authSlice
-        └── utils/                     # axiosInstance (withCredentials + error interceptor), checkAuth
+        ├── tests/                     # Vitest + React Testing Library test suites
+        └── utils/                     # axiosInstance (single-flight 401 refresh), clipboard, checkAuth
 ```
 
 ---
@@ -81,10 +88,11 @@ URL-Shortner/
 |---|---|---|---|---|
 | `GET` | `/health` | Public | — | Health check (`{ "status": "ok" }`) |
 | `POST` | `/api/create` | Optional | `30 req / 15m` | Create short URL (`{ url, slug?, expiresAt? }`) |
-| `GET` | `/:id` | Public | — | Increment `clicks` and redirect (`302`) if active and unexpired |
-| `POST` | `/api/auth/register` | Public | `15 req / 15m` | Register user and set `accessToken` cookie |
-| `POST` | `/api/auth/login` | Public | `15 req / 15m` | Authenticate user and set `accessToken` cookie |
-| `POST` | `/api/auth/logout` | Public | — | Clear `accessToken` cookie |
+| `GET` | `/:id` | Public | — | Atomically increment `clicks` and redirect (`302`) if active and unexpired |
+| `POST` | `/api/auth/register` | Public | `15 req / 15m` | Register user and set `accessToken` (`15m`) + `refreshToken` (`7d`) cookies |
+| `POST` | `/api/auth/login` | Public | `15 req / 15m` | Authenticate user and set `accessToken` + `refreshToken` cookies |
+| `POST` | `/api/auth/refresh` | Refresh cookie | `60 req / 15m` | Rotate refresh token and issue fresh `accessToken` + `refreshToken` cookies |
+| `POST` | `/api/auth/logout` | Public | — | Revoke refresh token family and clear both auth cookies |
 | `GET` | `/api/auth/me` | Required | — | Return current authenticated user |
 | `GET` | `/api/urls` | Required | — | Paginated user links (`?search=&status=&sort=&page=&limit=`) |
 | `PATCH` | `/api/urls/:id` | Required | — | Update destination `url`, `slug`, `expiresAt`, or `isActive` |
@@ -100,12 +108,14 @@ URL-Shortner/
 PORT=3000
 MONGO_URI=mongodb://localhost:27017/urlshortner
 JWT_SECRET=your_long_random_secret
+JWT_REFRESH_SECRET=your_separate_long_random_refresh_secret
 APP_URL=http://localhost:3000
 FRONTEND_URL=http://localhost:5173
 NODE_ENV=development
 ```
 
-- In production on Render, set `NODE_ENV=production` (enables `secure: true` cookies), `APP_URL=https://url-sml.vercel.app`, and `FRONTEND_URL=https://url-sml.vercel.app`.
+- `JWT_REFRESH_SECRET` is optional and falls back to `JWT_SECRET` if omitted.
+- In production on Render, set `NODE_ENV=production` (enables `secure: true` cookies and redacts raw `500` error messages), `APP_URL=https://url-sml.vercel.app`, and `FRONTEND_URL=https://url-sml.vercel.app`.
 
 ### Frontend (`Frontend/.env`)
 
@@ -113,7 +123,7 @@ NODE_ENV=development
 VITE_API_URL=http://localhost:3000
 ```
 
-- In production on Vercel, leave `VITE_API_URL` unset so Axios uses same-origin `/api/...` paths proxied by `Frontend/vercel.json` (or set it to a separate API origin if deploying without rewrites).
+- In production on Vercel, leave `VITE_API_URL` unset so Axios uses same-origin `/api/...` paths proxied by `Frontend/vercel.json`.
 
 ---
 
@@ -123,38 +133,23 @@ VITE_API_URL=http://localhost:3000
 - Node.js 22+ (or 18+) and npm
 - MongoDB (local instance or MongoDB Atlas URI)
 
-### 1. Start the Backend
+### 1. Backend
 
 ```bash
 cd Backend
 npm install
-npm run dev
+npm run dev      # Start dev server (npm start for production)
+npm test         # Run integration tests (requires MongoDB or TEST_MONGO_URI)
 ```
 
-*(For production start: `npm start`)*
-
-### 2. Run Backend Integration Tests
-
-Requires a local MongoDB instance (or set `TEST_MONGO_URI`):
-
-```bash
-cd Backend
-npm test
-```
-
-### 3. Start & Build the Frontend
+### 2. Frontend
 
 ```bash
 cd Frontend
 npm install
-npm run dev
-```
-
-To build for production:
-
-```bash
-cd Frontend
-npm run build
+npm run dev      # Start Vite dev server
+npm test         # Run Vitest unit & component tests
+npm run build    # Build production bundle
 ```
 
 ---
@@ -172,7 +167,3 @@ Measured locally using `autocannon` against an isolated Node.js + local MongoDB 
 | `POST /api/create` | Write stress (`8s`) | 100 | `1,090.13 req/s` | `90 ms` | `131 ms` | `0` |
 | `POST /api/auth/login` | Auth stress (`8s`, legacy `bcryptjs`) | 25 | `6.25 req/s` | `2,811 ms` | `5,089 ms` | `0` |
 | `POST /api/auth/login` | Auth stress (`8s`, async `crypto.scrypt`) | 25 | `37.25 req/s` | `648 ms` | `819 ms` | `0` |
-
-### Scaling Notes
-- **Non-Blocking Password Hashing:** Replacing synchronous main-thread `bcryptjs` with Node's async `crypto.scrypt` (offloaded to libuv C++ worker threads) increased concurrent login throughput from `6.25 req/s` (`p50: 2,811 ms`) to **`37.25 req/s`** (`p50: 648 ms`) while preserving backward compatibility for existing `bcryptjs` accounts.
-- **Redirect Caching:** `GET /:id` updates MongoDB directly (`findOneAndUpdate` with `$inc: { clicks: 1 }`), sustaining `~1,150 req/s` locally. Adding a Redis cache layer in front of `GET /:id` and batching click increments is the next step for higher redirect scale.

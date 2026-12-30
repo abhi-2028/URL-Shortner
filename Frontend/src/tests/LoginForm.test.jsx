@@ -45,7 +45,7 @@ describe('LoginForm', () => {
     const { store } = renderLoginForm();
 
     await user.type(screen.getByLabelText(/email/i), '  abhirup@example.com  ');
-    await user.type(screen.getByLabelText(/password/i), 'Secret123!');
+    await user.type(screen.getByLabelText(/^password$/i), 'Secret123!');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     await waitFor(() => {
@@ -62,9 +62,23 @@ describe('LoginForm', () => {
     renderLoginForm();
 
     await user.type(screen.getByLabelText(/email/i), 'abhirup@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'wrong');
+    await user.type(screen.getByLabelText(/^password$/i), 'wrong');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');
+  });
+
+  it('toggles password visibility via accessible button', async () => {
+    const user = userEvent.setup();
+    renderLoginForm();
+
+    const passwordInput = screen.getByLabelText(/^password$/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: /show password/i }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: /hide password/i }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
   });
 });
