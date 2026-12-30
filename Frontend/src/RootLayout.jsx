@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
 import { useDispatch, useSelector } from "react-redux";
@@ -11,6 +11,8 @@ const RootLayout = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    const isDashboard = pathname.startsWith('/dashboard');
     const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
     const isAuthenticatedRef = useRef(isAuthenticated);
 
@@ -47,7 +49,7 @@ const RootLayout = () => {
 
     return (
         <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#0D0D0D]">
-            <Navbar />
+            {!isDashboard && <Navbar />}
             <main className="flex-1">
                 <Suspense
                     fallback={
@@ -59,7 +61,7 @@ const RootLayout = () => {
                     <Outlet />
                 </Suspense>
             </main>
-            <Footer />
+            {!isDashboard && <Footer />}
         </div>
     );
 };
