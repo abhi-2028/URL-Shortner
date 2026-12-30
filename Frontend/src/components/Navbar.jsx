@@ -8,12 +8,6 @@ import { logout } from '../store/slice/authSlice.js';
 import BrandMark from './ui/BrandMark.jsx';
 import Button from './ui/Button.jsx';
 
-const LANDING_LINKS = [
-  { label: 'Product', href: '/#product' },
-  { label: 'Features', href: '/#features' },
-  { label: 'How it works', href: '/#how-it-works' },
-];
-
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAuthenticated, user } = useSelector((state) => state.auth);
@@ -21,8 +15,6 @@ const Navbar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-
-  const isHome = pathname === '/';
 
   const handleLogout = async () => {
     setMobileOpen(false);
@@ -44,7 +36,7 @@ const Navbar = () => {
     <header className="sticky top-0 z-40 border-b border-[#E5E5E0] bg-white/92 backdrop-blur-md">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
+        className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
       >
         <Link
           to="/"
@@ -54,19 +46,14 @@ const Navbar = () => {
           <BrandMark />
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
-          {LANDING_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="rounded-[7px] px-3 py-1.5 text-[13.5px] font-medium text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-
         <div className="hidden items-center gap-2.5 md:flex">
+          <a
+            href="/#features"
+            className="rounded-[7px] px-3 py-1.5 text-[13.5px] font-medium text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
+          >
+            Features
+          </a>
+
           {isAuthenticated ? (
             <>
               <Link
@@ -121,21 +108,15 @@ const Navbar = () => {
 
       {mobileOpen && (
         <div className="border-t border-[#E5E5E0] bg-white px-4 pb-4 pt-3 shadow-sm md:hidden">
-          <div className="flex flex-col gap-1">
-            {(isHome || !isAuthenticated) &&
-              LANDING_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={closeMobile}
-                  className="flex min-h-11 items-center rounded-[8px] px-3 text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D]"
-                >
-                  {item.label}
-                </a>
-              ))}
-          </div>
+          <div className="flex flex-col gap-2">
+            <a
+              href="/#features"
+              onClick={closeMobile}
+              className="flex min-h-10 items-center rounded-[8px] px-3 text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D]"
+            >
+              Features
+            </a>
 
-          <div className="mt-3 flex flex-col gap-2 border-t border-[#E5E5E0] pt-3">
             {isAuthenticated ? (
               <>
                 <Link
