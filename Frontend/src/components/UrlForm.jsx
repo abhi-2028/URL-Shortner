@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
+import { ArrowRight, Link2, Loader2 } from 'lucide-react';
 import { createShortUrl } from '../api/shortUrl.api.js';
 import ShortUrlResult from './ShortUrlResult.jsx';
+import Button from './ui/Button.jsx';
+import Input from './ui/Input.jsx';
 
 const getMinDateTimeLocal = () => {
   const now = new Date(Date.now() + 60 * 1000);
@@ -10,7 +13,7 @@ const getMinDateTimeLocal = () => {
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
 };
 
-const UrlForm = () => {
+const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
   const [url, setUrl] = useState('');
   const [customSlug, setCustomSlug] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
@@ -20,6 +23,8 @@ const UrlForm = () => {
 
   const { isAuthenticated } = useSelector((state) => state.auth);
   const queryClient = useQueryClient();
+
+  const isHero = variant === 'hero';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,6 +48,7 @@ const UrlForm = () => {
         isAuthenticated ? expiresAt : '',
       );
       setShortUrl(generated);
+      onCreated?.({ shortUrl: generated, destination: url.trim() });
       setUrl('');
       setCustomSlug('');
       setExpiresAt('');
@@ -56,67 +62,120 @@ const UrlForm = () => {
 
   return (
     <div>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label htmlFor="url-input" className="mb-1 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="url-input"
+            className={
+              isHero
+                ? 'sr-only'
+                : 'mb-1.5 block text-[13px] font-medium text-[#3F3F3B]'
+            }
+          >
             Destination URL
           </label>
-          <input
-            id="url-input"
-            type="text"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://example.com"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-          />
+          <div className={isHero ? 'flex flex-col gap-2.5 sm:flex-row sm:items-center' : 'space-y-3.5'}>
+            <div className="relative min-w-0 flex-1">
+              <Link2
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8C85]"
+                aria-hidden="true"
+              />
+              <Input
+                id="url-input"
+                type="text"
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  onUrlChange?.(e.target.value);
+                }}
+                placeholder="Paste a long URL (https://...)"
+                className={`pl-10 ${isHero ? 'h-12 text-[14.5px]' : 'h-10'}`}
+              />
+            </div>
+
+            {isHero && (
+              <Button
+                type="submit"
+                size="lg"
+                disabled={isLoading}
+                className="h-12 w-full px-6 text-[14px] sm:w-auto"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Shortening...
+                  </>
+                ) : (
+                  <>
+                    Shorten URL
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
 
         {isAuthenticated && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="custom-slug" className="mb-1 block text-sm font-medium text-slate-700">
-                Custom slug <span className="font-normal text-slate-400">(optional)</span>
+              <label
+                htmlFor="custom-slug"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#3F3F3B]"
+              >
+                Custom slug <span className="font-normal text-[#8C8C85]">(optional)</span>
               </label>
-              <input
+              <Input
                 id="custom-slug"
                 type="text"
                 value={customSlug}
                 onChange={(e) => setCustomSlug(e.target.value)}
                 placeholder="my-custom-link"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="font-mono text-[13px]"
               />
             </div>
 
             <div>
-              <label htmlFor="expires-at" className="mb-1 block text-sm font-medium text-slate-700">
-                Expires at <span className="font-normal text-slate-400">(optional)</span>
+              <label
+                htmlFor="expires-at"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#3F3F3B]"
+              >
+                Expires at <span className="font-normal text-[#8C8C85]">(optional)</span>
               </label>
-              <input
+              <Input
                 id="expires-at"
                 type="datetime-local"
                 value={expiresAt}
                 min={getMinDateTimeLocal()}
                 onChange={(e) => setExpiresAt(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="text-[13px]"
               />
             </div>
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full cursor-pointer rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isLoading ? 'Shortening...' : 'Shorten URL'}
-        </button>
-      </form>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-[#B91C1C]"
+          >
+            {error}
+          </p>
+        )}
 
-      {error && (
-        <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      )}
+        {!isHero && (
+          <Button type="submit" disabled={isLoading} className="w-full">
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Shortening...
+              </>
+            ) : (
+              'Shorten URL'
+            )}
+          </Button>
+        )}
+      </form>
 
       <ShortUrlResult shortUrl={shortUrl} />
     </div>
