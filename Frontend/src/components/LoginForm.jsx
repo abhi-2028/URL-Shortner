@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useDispatch } from 'react-redux';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginUser } from '../api/user.api.js';
 import { login } from '../store/slice/authSlice.js';
+import Button from './ui/Button.jsx';
+import Input from './ui/Input.jsx';
 
 const LoginForm = ({ state }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,68 +39,94 @@ const LoginForm = ({ state }) => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="mb-1 text-center text-2xl font-bold text-slate-900">Sign in</h2>
-      <p className="mb-6 text-center text-sm text-slate-600">
-        Sign in to your URL Shortener account to view your links and custom slugs.
+    <div className="rounded-[12px] border border-[#E5E5E0] bg-white p-6 shadow-[0_14px_38px_-24px_rgba(13,13,13,0.16)] sm:p-7">
+      <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-[#0D0D0D]">
+        Welcome back to Shortli
+      </h1>
+      <p className="mt-1 text-[13.5px] text-[#6B6B65]">
+        Sign in to manage your short links.
       </p>
 
       {error && (
-        <div className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert">
+        <div
+          className="mt-4 rounded-[8px] border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-[#B91C1C]"
+          role="alert"
+        >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
-          <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="login-email"
+            className="mb-1.5 block text-[13px] font-medium text-[#3F3F3B]"
+          >
             Email
           </label>
-          <input
+          <Input
             id="login-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             autoComplete="email"
+            maxLength={254}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
           />
         </div>
 
         <div>
-          <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="login-password"
+            className="mb-1.5 block text-[13px] font-medium text-[#3F3F3B]"
+          >
             Password
           </label>
-          <input
-            id="login-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            required
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-          />
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              maxLength={128}
+              required
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[6px] text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full cursor-pointer rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {loading ? 'Signing in...' : 'Sign in'}
-        </button>
+        <Button type="submit" disabled={loading} className="w-full">
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Signing in...
+            </>
+          ) : (
+            'Sign in'
+          )}
+        </Button>
       </form>
 
-      <p className="mt-4 text-center text-sm text-slate-600">
+      <p className="mt-5 border-t border-[#F4F4F2] pt-4 text-center text-[13px] text-[#6B6B65]">
         Don&apos;t have an account?{' '}
         <button
           type="button"
           onClick={() => state(false)}
-          className="cursor-pointer font-medium text-indigo-600 hover:underline"
+          className="cursor-pointer font-medium text-[#0F766E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
         >
-          Register
+          Create one
         </button>
       </p>
     </div>

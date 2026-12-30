@@ -1,5 +1,6 @@
-import { Outlet, useNavigate } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import Navbar from "./components/Navbar.jsx";
+import Footer from "./components/Footer.jsx";
 import { useDispatch, useSelector } from "react-redux";
 import { Suspense, useEffect, useRef } from "react";
 import { getCurrentUser } from "./api/user.api.js";
@@ -10,6 +11,8 @@ const RootLayout = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    const isDashboard = pathname.startsWith('/dashboard');
     const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
     const isAuthenticatedRef = useRef(isAuthenticated);
 
@@ -45,12 +48,12 @@ const RootLayout = () => {
     }, [dispatch, navigate, queryClient]);
 
     return (
-        <div className="flex min-h-screen flex-col bg-slate-50">
-            <Navbar />
+        <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#0D0D0D]">
+            {!isDashboard && <Navbar />}
             <main className="flex-1">
                 <Suspense
                     fallback={
-                        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-slate-500">
+                        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-[#6B6B65]">
                             Loading...
                         </div>
                     }
@@ -58,19 +61,7 @@ const RootLayout = () => {
                     <Outlet />
                 </Suspense>
             </main>
-            <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-                <p>
-                    URL Shortener &middot; Portfolio project by Abhirup Biswas &middot;{' '}
-                    <a
-                        href="https://github.com/abhi-2028/URL-Shortner"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-indigo-600 hover:underline"
-                    >
-                        Source on GitHub
-                    </a>
-                </p>
-            </footer>
+            {!isDashboard && <Footer />}
         </div>
     );
 };
