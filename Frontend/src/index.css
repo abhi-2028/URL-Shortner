@@ -40,6 +40,16 @@
     background-color: #CCFBF1;
     color: #0D0D0D;
   }
+  
+  /* Hide native WebKit clear button so only our custom accessible button renders. */
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
 }
 
 .bg-hairline-grid {
