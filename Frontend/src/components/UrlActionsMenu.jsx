@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 
-const MENU_WIDTH_PX = 184;
+const MENU_WIDTH_PX = 188;
 const ESTIMATED_MENU_HEIGHT_PX = 240;
 
 const UrlActionsMenu = ({
@@ -29,10 +29,19 @@ const UrlActionsMenu = ({
   const [menuPos, setMenuPos] = useState(null);
   const containerRef = useRef(null);
   const menuButtonRef = useRef(null);
+  const menuRef = useRef(null);
   const menuOpen = menuPos !== null;
 
   useEffect(() => {
     if (!menuOpen) return;
+
+    const getMenuItems = () =>
+      Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || []);
+
+    const items = getMenuItems();
+    if (items.length > 0) {
+      items[0].focus();
+    }
 
     const handleOutsideClick = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
@@ -42,7 +51,20 @@ const UrlActionsMenu = ({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setMenuPos(null);
+        menuButtonRef.current?.focus();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const enabled = getMenuItems();
+        if (enabled.length === 0) return;
+        const currentIndex = enabled.indexOf(document.activeElement);
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const nextIndex = (currentIndex + delta + enabled.length) % enabled.length;
+        enabled[nextIndex].focus();
       }
     };
 
@@ -95,10 +117,10 @@ const UrlActionsMenu = ({
         onClick={onCopy}
         title={isCopied ? 'Copied!' : 'Copy short URL'}
         aria-label={isCopied ? 'Copied short URL' : `Copy ${item.shortUrl}`}
-        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 md:h-8 md:w-8 ${
+        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[7px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 md:h-8 md:w-8 ${
           isCopied
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
-            : 'border-slate-200/80 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 md:border-transparent md:bg-transparent md:text-slate-500'
+            ? 'border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]'
+            : 'border-[#E5E5E0] bg-white text-[#3F3F3B] hover:border-[#D1D1CA] hover:bg-[#F4F4F2] hover:text-[#0D0D0D] md:border-transparent md:bg-transparent md:text-[#6B6B65]'
         }`}
       >
         {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -110,7 +132,7 @@ const UrlActionsMenu = ({
         rel="noreferrer"
         title="Open short URL"
         aria-label={`Open ${item.shortUrl} in new tab`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 md:h-8 md:w-8 md:border-transparent md:bg-transparent md:text-slate-500"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-[7px] border border-[#E5E5E0] bg-white text-[#3F3F3B] transition-colors hover:border-[#D1D1CA] hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 md:h-8 md:w-8 md:border-transparent md:bg-transparent md:text-[#6B6B65]"
       >
         <ExternalLink className="h-4 w-4" />
       </a>
@@ -123,10 +145,10 @@ const UrlActionsMenu = ({
         aria-label={`More actions for ${item.short}`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 md:h-8 md:w-8 ${
+        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[7px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 md:h-8 md:w-8 ${
           menuOpen
-            ? 'border-indigo-200 bg-indigo-50 text-indigo-600'
-            : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-700 md:border-transparent md:bg-transparent md:text-slate-500'
+            ? 'border-[#D1D1CA] bg-[#F4F4F2] text-[#0D0D0D]'
+            : 'border-[#E5E5E0] bg-white text-[#3F3F3B] hover:border-[#D1D1CA] hover:bg-[#F4F4F2] hover:text-[#0D0D0D] md:border-transparent md:bg-transparent md:text-[#6B6B65]'
         }`}
       >
         <MoreVertical className="h-4 w-4" />
@@ -134,6 +156,7 @@ const UrlActionsMenu = ({
 
       {menuOpen && (
         <div
+          ref={menuRef}
           role="menu"
           style={{
             position: 'fixed',
@@ -142,18 +165,18 @@ const UrlActionsMenu = ({
             left: menuPos.left,
             width: `${MENU_WIDTH_PX}px`,
           }}
-          className="z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5"
+          className="z-50 rounded-[10px] border border-[#E5E5E0] bg-white p-1.5 shadow-[0_14px_34px_-12px_rgba(13,13,13,0.22)]"
         >
           <button
             type="button"
             role="menuitem"
             onClick={() => runAction(onCopy)}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 sm:px-2.5 sm:py-1.5 sm:text-xs"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus:bg-[#F4F4F2] focus:text-[#0D0D0D] focus:outline-none sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
           >
             {isCopied ? (
-              <Check className="h-4 w-4 text-emerald-600 sm:h-3.5 sm:w-3.5" />
+              <Check className="h-4 w-4 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
             ) : (
-              <Copy className="h-4 w-4 text-slate-500 sm:h-3.5 sm:w-3.5" />
+              <Copy className="h-4 w-4 text-[#8C8C85] sm:h-3.5 sm:w-3.5" />
             )}
             {isCopied ? 'Copied!' : 'Copy link'}
           </button>
@@ -162,9 +185,9 @@ const UrlActionsMenu = ({
             type="button"
             role="menuitem"
             onClick={() => runAction(onOpenQr)}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 sm:px-2.5 sm:py-1.5 sm:text-xs"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus:bg-[#F4F4F2] focus:text-[#0D0D0D] focus:outline-none sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
           >
-            <QrCode className="h-4 w-4 text-indigo-600 sm:h-3.5 sm:w-3.5" />
+            <QrCode className="h-4 w-4 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
             QR Code
           </button>
 
@@ -174,7 +197,7 @@ const UrlActionsMenu = ({
               role="menuitem"
               disabled={isToggling}
               onClick={() => runAction(onToggleStatus)}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus:bg-[#F4F4F2] focus:text-[#0D0D0D] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
             >
               {item.isActive === false ? (
                 <PlayCircle className="h-4 w-4 text-emerald-600 sm:h-3.5 sm:w-3.5" />
@@ -189,20 +212,20 @@ const UrlActionsMenu = ({
             type="button"
             role="menuitem"
             onClick={() => runAction(onEdit)}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 sm:px-2.5 sm:py-1.5 sm:text-xs"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus:bg-[#F4F4F2] focus:text-[#0D0D0D] focus:outline-none sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
           >
-            <Pencil className="h-4 w-4 text-slate-500 sm:h-3.5 sm:w-3.5" />
+            <Pencil className="h-4 w-4 text-[#8C8C85] sm:h-3.5 sm:w-3.5" />
             Edit
           </button>
 
-          <div className="my-1 border-t border-slate-100" />
+          <div className="my-1 border-t border-[#E5E5E0]" />
 
           <button
             type="button"
             role="menuitem"
             disabled={isDeleting}
             onClick={() => runAction(onRequestDelete)}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#B91C1C] transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
           >
             <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             {isDeleting ? 'Deleting...' : 'Delete'}

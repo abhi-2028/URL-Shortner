@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useModalAccessibility } from '../hooks/useModalAccessibility.js';
+import Button from './ui/Button.jsx';
+import Input from './ui/Input.jsx';
 
 const toDateTimeLocal = (isoValue) => {
   if (!isoValue) return '';
@@ -20,16 +23,7 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
   const [slug, setSlug] = useState(item.short || '');
   const [expiresAt, setExpiresAt] = useState(toDateTimeLocal(item.expiresAt));
   const [validationError, setValidationError] = useState('');
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !isSaving) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSaving, onClose]);
+  const dialogRef = useModalAccessibility({ onClose, canClose: !isSaving });
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -72,104 +66,129 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
       role="dialog"
       aria-modal="true"
       aria-label="Edit short URL"
+      aria-describedby="edit-modal-desc"
       onClick={() => !isSaving && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-[1px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0D]/45 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[12px] border border-[#E5E5E0] bg-white p-5 shadow-[0_24px_60px_-20px_rgba(13,13,13,0.3)] focus:outline-none sm:p-6"
       >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-900">Edit short link</h3>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-[#0D0D0D]">
+              Edit short link
+            </h3>
+            <p id="edit-modal-desc" className="mt-0.5 text-[12.5px] text-[#6B6B65]">
+              Changes take effect immediately on the next redirect.
+            </p>
+          </div>
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
             aria-label="Close edit modal"
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="edit-url-input" className="mb-1 block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="edit-url-input"
+              className="mb-1.5 block text-[12.5px] font-medium text-[#3F3F3B]"
+            >
               Destination URL
             </label>
-            <input
+            <Input
               id="edit-url-input"
               type="text"
               value={destinationUrl}
               onChange={(e) => setDestinationUrl(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              maxLength={2048}
             />
           </div>
 
           <div>
-            <label htmlFor="edit-slug-input" className="mb-1 block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="edit-slug-input"
+              className="mb-1.5 block text-[12.5px] font-medium text-[#3F3F3B]"
+            >
               Short slug
             </label>
-            <input
+            <Input
               id="edit-slug-input"
               type="text"
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              maxLength={40}
+              className="font-mono text-[13px]"
             />
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <label htmlFor="edit-expires-input" className="text-xs font-medium text-slate-700">
-                Expires at <span className="font-normal text-slate-400">(optional)</span>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="edit-expires-input"
+                className="text-[12.5px] font-medium text-[#3F3F3B]"
+              >
+                Expires at <span className="font-normal text-[#8C8C85]">(optional)</span>
               </label>
               {expiresAt && (
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => setExpiresAt('')}
-                  className="cursor-pointer text-xs font-medium text-indigo-600 hover:underline"
+                  className="cursor-pointer text-xs font-medium text-[#0F766E] hover:underline"
                 >
                   Clear expiry
                 </button>
               )}
             </div>
-            <input
+            <Input
               id="edit-expires-input"
               type="datetime-local"
               value={expiresAt}
               min={getMinDateTimeLocal()}
               onChange={(e) => setExpiresAt(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50"
+              className="text-[13px]"
             />
           </div>
 
           {displayedError && (
-            <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
+            <p
+              role="alert"
+              className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-[#B91C1C]"
+            >
               {displayedError}
             </p>
           )}
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-end">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={isSaving}
               onClick={onClose}
-              className="min-h-10 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 sm:min-h-0"
+              className="min-h-10 sm:min-h-0"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              size="sm"
               disabled={isSaving}
-              className="min-h-10 cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              className="min-h-10 sm:min-h-0"
             >
               {isSaving ? 'Saving...' : 'Save changes'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

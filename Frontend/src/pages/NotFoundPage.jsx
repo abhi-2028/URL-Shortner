@@ -1,51 +1,43 @@
 import { Link } from '@tanstack/react-router';
+import { ArrowLeft, Link2Off } from 'lucide-react';
 
 const NotFoundPage = () => (
-  <section className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-12">
-    <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">
-      <div className="mx-auto mb-6 flex size-20 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-        <svg
-          aria-hidden="true"
-          className="size-10"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13.5 6.75 15 5.25a4.243 4.243 0 0 1 6 6l-3 3a4.243 4.243 0 0 1-6 0m-1.5 3-1.5 1.5a4.243 4.243 0 0 1-6-6l3-3a4.243 4.243 0 0 1 6 0m-3 3 6 6"
-          />
-          <path strokeLinecap="round" d="m4 4 16 16" />
-        </svg>
+  <section className="relative flex min-h-[calc(100vh-8rem)] items-center justify-center bg-[#FAFAFA] px-4 py-14">
+    <div
+      aria-hidden="true"
+      className="bg-hairline-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_60%_60%_at_50%_40%,#000_25%,transparent_100%)]"
+    />
+
+    <div className="relative w-full max-w-lg rounded-[14px] border border-[#E5E5E0] bg-white p-8 text-center shadow-[0_14px_38px_-24px_rgba(13,13,13,0.16)] sm:p-11">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] border border-[#E5E5E0] bg-[#FAFAFA] text-[#0D0D0D]">
+        <Link2Off className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
       </div>
 
-      <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">
-        Link unavailable
+      <p className="mt-5 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#0F766E]">
+        404 · Link unavailable
       </p>
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-        We couldn’t find that short link
+      <h1 className="mt-2.5 text-[1.65rem] font-semibold tracking-[-0.03em] text-[#0D0D0D] sm:text-[2rem]">
+        We couldn&apos;t find that short link
       </h1>
-      <p className="mx-auto mt-4 max-w-md text-base leading-7 text-slate-600">
-        It may have been deleted by its creator, or the address may have been entered incorrectly.
+      <p className="mx-auto mt-3 max-w-sm text-[14.5px] leading-relaxed text-[#6B6B65]">
+        This link may have been paused, expired, deleted by its owner, or typed incorrectly.
       </p>
 
-      <div className="mx-auto mt-7 flex max-w-md items-start gap-3 rounded-xl bg-slate-50 p-4 text-left">
-        <span className="rounded-md bg-white px-2 py-1 text-xs font-bold text-slate-500 shadow-sm">
-          404
-        </span>
-        <p className="text-sm leading-6 text-slate-600">
-          Short links can stop working when they’re removed.
-        </p>
+      <div className="mt-7 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+        <Link
+          to="/"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] border border-[#0D0D0D] bg-[#0D0D0D] px-5 text-sm font-medium text-white transition-colors hover:bg-[#262624] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D0D0D]/25 sm:w-auto"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Go to Shortli
+        </Link>
+        <Link
+          to="/dashboard"
+          className="inline-flex h-10 w-full items-center justify-center rounded-[8px] border border-[#E5E5E0] bg-white px-5 text-sm font-medium text-[#0D0D0D] transition-colors hover:bg-[#F4F4F2] sm:w-auto"
+        >
+          Open dashboard
+        </Link>
       </div>
-
-      <Link
-        to="/"
-        className="mt-8 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-      >
-        Go to URL Shortener
-      </Link>
     </div>
   </section>
 );
