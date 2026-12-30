@@ -11,6 +11,7 @@ process.env.FRONTEND_URL = "http://localhost:5173";
 
 const { default: app } = await import("../app.js");
 const { hashPassword, comparePassword } = await import("../src/utils/password.js");
+const { default: ShortUrl } = await import("../src/models/shortUrl.model.js");
 const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
@@ -238,5 +239,110 @@ describe("URL Shortener API", () => {
       .post("/api/auth/refresh")
       .set("Cookie", [`refreshToken=${loginRefresh}`]);
     assert.equal(refreshAfterLogout.status, 401);
+  });
+
+  it("enforces reserved slugs, email normalization, validation bounds, expiry boundary, and ownership", async () => {
+    const ownerAgent = request.agent(app);
+    const otherAgent = request.agent(app);
+
+    // Mixed-case email registration normalizes and prevents duplicate casing accounts
+    const regMixed = await ownerAgent.post("/api/auth/register").send({
+      name: "Case User",
+      email: "  CaseUser@Example.com  ",
+      password: "Password123!",
+    });
+    assert.equal(regMixed.status, 201);
+    assert.equal(regMixed.body.user.email, "caseuser@example.com");
+
+    const dupUpper = await request(app).post("/api/auth/register").send({
+      name: "Duplicate User",
+      email: "CASEUSER@example.com",
+      password: "Password123!",
+    });
+    assert.equal(dupUpper.status, 409);
+
+    const loginLower = await ownerAgent.post("/api/auth/login").send({
+      email: "caseuser@example.com",
+      password: "Password123!",
+    });
+    assert.equal(loginLower.status, 200);
+
+    // Reject all reserved slugs including not-found
+    for (const reserved of ["auth", "dashboard", "not-found", "api", "health", "NOT-FOUND"]) {
+      const res = await ownerAgent.post("/api/create").send({
+        url: "https://example.com/path",
+        slug: reserved,
+      });
+      assert.equal(res.status, 400, `Expected 400 for reserved slug ${reserved}`);
+    }
+
+    // Reject URLs with embedded credentials, unsupported protocols, or malformed JSON / oversized body
+    const credUrlRes = await ownerAgent.post("/api/create").send({
+      url: "https://user:secret@example.com/private",
+    });
+    assert.equal(credUrlRes.status, 400);
+
+    const jsUrlRes = await ownerAgent.post("/api/create").send({
+      url: "javascript:alert(1)",
+    });
+    assert.equal(jsUrlRes.status, 400);
+
+    const oversizedRes = await ownerAgent.post("/api/create").send({
+      url: `https://example.com/${"a".repeat(12000)}`,
+    });
+    assert.equal(oversizedRes.status, 413);
+
+    // Create a valid URL and verify strict query/param/update validation & IDOR protection
+    const created = await ownerAgent.post("/api/create").send({
+      url: "https://example.com/owned",
+      slug: "owned-link",
+    });
+    assert.equal(created.status, 201);
+
+    const listRes = await ownerAgent.get("/api/urls").query({ search: "owned-link" });
+    assert.equal(listRes.status, 200);
+    const linkId = listRes.body.urls[0].id;
+
+    // Invalid pagination, status, and sort queries rejected with 400
+    for (const query of [
+      { page: "0" },
+      { page: "-2" },
+      { page: "abc" },
+      { page: "1001" },
+      { limit: "0" },
+      { limit: "51" },
+      { status: "unknown" },
+      { sort: "random" },
+    ]) {
+      const badQueryRes = await ownerAgent.get("/api/urls").query(query);
+      assert.equal(badQueryRes.status, 400, `Expected 400 for query ${JSON.stringify(query)}`);
+    }
+
+    // Invalid ObjectId and unexpected update field rejected with 400
+    const badIdPatch = await ownerAgent.patch("/api/urls/not-an-objectid").send({ isActive: false });
+    assert.equal(badIdPatch.status, 400);
+
+    const badFieldPatch = await ownerAgent.patch(`/api/urls/${linkId}`).send({ clicks: 9999 });
+    assert.equal(badFieldPatch.status, 400);
+
+    // Cross-user PATCH returns 404 (IDOR protection)
+    await otherAgent.post("/api/auth/register").send({
+      name: "Second User",
+      email: "second@example.com",
+      password: "Password123!",
+    });
+    const hijackPatch = await otherAgent
+      .patch(`/api/urls/${linkId}`)
+      .send({ url: "https://evil.example.com" });
+    assert.equal(hijackPatch.status, 404);
+
+    // Expired link blocks redirect and does not increment clicks
+    await ShortUrl.updateOne({ _id: linkId }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const expiredRedirect = await request(app).get("/owned-link");
+    assert.equal(expiredRedirect.status, 302);
+    assert.equal(expiredRedirect.headers.location, "http://localhost:5173/not-found");
+
+    const afterExpired = await ShortUrl.findById(linkId);
+    assert.equal(afterExpired.clicks, 0);
   });
 });
