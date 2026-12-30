@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import { validateEnv } from "./src/config/env.js";
 import express from "express";
 import helmet from "helmet";
 import connectDB from "./src/config/db.config.js";
@@ -9,12 +9,12 @@ import { errorHandler } from "./src/utils/errorHandler.js";
 import { redirectFromShortUrl } from "./src/controller/shortUrl.controller.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import {attachUser} from "./src/utils/attachUser.js";
+import { attachUser } from "./src/utils/attachUser.js";
 import mongoose from "mongoose";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-dotenv.config();
+validateEnv();
 
 const app = express();
 app.set("trust proxy", 1);
@@ -43,6 +43,7 @@ app.use(errorHandler);
 
 const startServer = async () => {
   try {
+    validateEnv({ requireMongo: true });
     await connectDB();
 
     const PORT = process.env.PORT || 3000;
