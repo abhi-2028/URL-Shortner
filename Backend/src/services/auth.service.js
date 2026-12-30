@@ -10,6 +10,7 @@ import { REFRESH_TOKEN_MAX_AGE_MS } from "../config/config.js";
 import { ConflictError, UnauthorizedError } from "../utils/errorHandler.js";
 import {
   hashToken,
+  normalizeEmail,
   signRefreshToken,
   signToken,
   verifyRefreshToken,
@@ -29,17 +30,19 @@ const issueAuthTokens = async (user, familyId = crypto.randomUUID()) => {
 };
 
 export const registerUserService = async (name, email, password) => {
-  const user = await findUserByEmail(email);
+  const normalizedEmail = normalizeEmail(email);
+  const user = await findUserByEmail(normalizedEmail);
   if (user) {
     throw new ConflictError("User already exists");
   }
   const hashedPassword = await hashPassword(password);
-  const newUser = await createUser(name, email, hashedPassword);
+  const newUser = await createUser(name, normalizedEmail, hashedPassword);
   return issueAuthTokens(newUser);
 };
 
 export const loginUserService = async (email, password) => {
-  const user = await findUserByEmail(email);
+  const normalizedEmail = normalizeEmail(email);
+  const user = await findUserByEmail(normalizedEmail);
   if (!user) {
     throw new UnauthorizedError("Invalid credentials");
   }

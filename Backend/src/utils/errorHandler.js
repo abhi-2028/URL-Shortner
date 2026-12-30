@@ -6,12 +6,27 @@ export const errorHandler = (err, _req, res, _next) => {
     });
   }
 
+  if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON payload",
+    });
+  }
+
+  if (err?.type === "entity.too.large" || err?.status === 413) {
+    return res.status(413).json({
+      success: false,
+      message: "Request payload too large",
+    });
+  }
+
   // Unexpected errors
   console.error(err);
 
+  const isProduction = process.env.NODE_ENV === "production";
   return res.status(500).json({
     success: false,
-    message: err.message || "Internal Server Error",
+    message: isProduction ? "Internal Server Error" : err.message || "Internal Server Error",
   });
 };
 

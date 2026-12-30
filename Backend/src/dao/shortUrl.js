@@ -24,7 +24,7 @@ export const saveShortUrl = async (shortUrl, longUrl, userId, expiresAt = null) 
     if (error.code === 11000) {
       throw new ConflictError("Short URL already exists");
     }
-    throw new Error(error);
+    throw error;
   }
 };
 
@@ -112,7 +112,7 @@ export const updateUrlById = async (id, userId, updates) => {
     if (error.code === 11000) {
       throw new ConflictError("Custom short URL already exists");
     }
-    throw new Error(error);
+    throw error;
   }
 };
 

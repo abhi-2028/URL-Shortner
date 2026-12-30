@@ -10,6 +10,10 @@ export const generateNanoId = async (length = 7) => {
   return nanoid(length);
 };
 
+export const normalizeEmail = (email) => {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+};
+
 export const hashToken = (token) => {
   return crypto.createHash("sha256").update(token).digest("hex");
 };
