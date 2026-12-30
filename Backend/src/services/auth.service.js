@@ -3,6 +3,7 @@ import { findUserByEmail, findUserById, createUser } from "../dao/user.dao.js";
 import {
   createRefreshToken,
   findRefreshTokenByHash,
+  restoreRotatedRefreshToken,
   revokeRefreshTokenFamily,
   rotateRefreshToken,
 } from "../dao/refreshToken.dao.js";
@@ -16,6 +17,17 @@ import {
   verifyRefreshToken,
 } from "../utils/helper.js";
 import { hashPassword, comparePassword } from "../utils/password.js";
+
+const inFlightRefreshes = new Map();
+
+const classifyRefreshTokenRecord = (record, now = new Date()) => {
+  if (!record) return "missing";
+  if (record.expiresAt <= now) return "expired";
+  if (record.revokedAt) {
+    return record.replacedByTokenHash ? "reused" : "revoked";
+  }
+  return "active";
+};
 
 const issueAuthTokens = async (user, familyId = crypto.randomUUID()) => {
   const accessToken = signToken({ id: user._id, email: user.email });
@@ -53,11 +65,7 @@ export const loginUserService = async (email, password) => {
   return issueAuthTokens(user);
 };
 
-export const refreshAuthSessionService = async (rawRefreshToken) => {
-  if (typeof rawRefreshToken !== "string" || !rawRefreshToken) {
-    throw new UnauthorizedError("Refresh token is missing");
-  }
-
+const executeRefreshRotation = async (rawRefreshToken, currentHash) => {
   let decoded;
   try {
     decoded = verifyRefreshToken(rawRefreshToken);
@@ -67,41 +75,91 @@ export const refreshAuthSessionService = async (rawRefreshToken) => {
 
   const user = await findUserById(decoded.id);
   if (!user) {
+    await revokeRefreshTokenFamily(decoded.familyId);
+    console.warn("Security event: refresh attempted for missing user", {
+      event: "refresh_token_user_missing",
+      familyId: decoded.familyId,
+    });
     throw new UnauthorizedError("Invalid refresh token");
   }
 
-  const currentHash = hashToken(rawRefreshToken);
+  const now = new Date();
   const nextRefreshToken = signRefreshToken({ id: user._id, familyId: decoded.familyId });
   const nextHash = hashToken(nextRefreshToken);
 
   const rotated = await rotateRefreshToken({
     tokenHash: currentHash,
     replacedByTokenHash: nextHash,
+    revokedAt: now,
+    now,
   });
 
   if (!rotated) {
     const existing = await findRefreshTokenByHash(currentHash);
-    if (existing) {
-      // Reuse of a previously rotated or revoked token invalidates the entire session family.
+    const state = classifyRefreshTokenRecord(existing, now);
+
+    if (state === "expired") {
       await revokeRefreshTokenFamily(existing.familyId);
+      throw new UnauthorizedError("Refresh token expired");
     }
+
+    if (state === "reused") {
+      await revokeRefreshTokenFamily(existing.familyId);
+      console.warn("Security event: refresh token reuse detected", {
+        event: "refresh_token_reuse_detected",
+        userId: String(existing.userId),
+        familyId: existing.familyId,
+      });
+      throw new UnauthorizedError("Invalid or reused refresh token");
+    }
+
+    if (state === "revoked") {
+      throw new UnauthorizedError("Refresh token has been revoked");
+    }
+
     throw new UnauthorizedError("Invalid or reused refresh token");
   }
 
-  if (rotated.expiresAt <= new Date()) {
-    await revokeRefreshTokenFamily(rotated.familyId);
-    throw new UnauthorizedError("Refresh token expired");
+  try {
+    await createRefreshToken({
+      userId: user._id,
+      tokenHash: nextHash,
+      familyId: rotated.familyId,
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE_MS),
+    });
+  } catch (createError) {
+    try {
+      await restoreRotatedRefreshToken({
+        tokenHash: currentHash,
+        revokedAt: now,
+        replacedByTokenHash: nextHash,
+      });
+    } catch (rollbackError) {
+      console.error("Failed to roll back rotated refresh token after insert error:", rollbackError);
+    }
+    throw createError;
   }
-
-  await createRefreshToken({
-    userId: user._id,
-    tokenHash: nextHash,
-    familyId: rotated.familyId,
-    expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE_MS),
-  });
 
   const accessToken = signToken({ id: user._id, email: user.email });
   return { token: accessToken, refreshToken: nextRefreshToken, user };
+};
+
+export const refreshAuthSessionService = async (rawRefreshToken) => {
+  if (typeof rawRefreshToken !== "string" || !rawRefreshToken) {
+    throw new UnauthorizedError("Refresh token is missing");
+  }
+
+  const currentHash = hashToken(rawRefreshToken);
+  if (inFlightRefreshes.has(currentHash)) {
+    return inFlightRefreshes.get(currentHash);
+  }
+
+  const rotationPromise = executeRefreshRotation(rawRefreshToken, currentHash).finally(() => {
+    inFlightRefreshes.delete(currentHash);
+  });
+
+  inFlightRefreshes.set(currentHash, rotationPromise);
+  return rotationPromise;
 };
 
 export const logoutUserService = async (rawRefreshToken) => {

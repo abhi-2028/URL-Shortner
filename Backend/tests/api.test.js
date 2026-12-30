@@ -12,7 +12,9 @@ process.env.FRONTEND_URL = "http://localhost:5173";
 const { default: app } = await import("../app.js");
 const { hashPassword, comparePassword } = await import("../src/utils/password.js");
 const { default: ShortUrl } = await import("../src/models/shortUrl.model.js");
+const { default: RefreshToken } = await import("../src/models/refreshToken.model.js");
 const { default: User } = await import("../src/models/user.model.js");
+const { hashToken } = await import("../src/utils/helper.js");
 const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
@@ -382,5 +384,92 @@ describe("URL Shortener API", () => {
 
     const afterExpired = await ShortUrl.findById(linkId);
     assert.equal(afterExpired.clicks, 0);
+  });
+
+  it("handles concurrent refreshes, replacement-insert failures, expired tokens, and deleted users", async (t) => {
+    const extractCookieValue = (cookies, name) => {
+      const match = (cookies || []).find((c) => c.startsWith(`${name}=`));
+      return match ? match.split(";")[0].slice(name.length + 1) : null;
+    };
+
+    const regRes = await request(app).post("/api/auth/register").send({
+      name: "Concurrent User",
+      email: "concurrent@example.com",
+      password: "Password123!",
+    });
+    assert.equal(regRes.status, 201);
+
+    const token1 = extractCookieValue(regRes.headers["set-cookie"], "refreshToken");
+    assert.ok(token1);
+
+    // 1. Concurrent refresh requests coalesce without triggering false reuse revocation
+    const [r1, r2] = await Promise.all([
+      request(app).post("/api/auth/refresh").set("Cookie", [`refreshToken=${token1}`]),
+      request(app).post("/api/auth/refresh").set("Cookie", [`refreshToken=${token1}`]),
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+
+    const token2 = extractCookieValue(r1.headers["set-cookie"], "refreshToken");
+    assert.ok(token2);
+    assert.equal(token2, extractCookieValue(r2.headers["set-cookie"], "refreshToken"));
+    assert.notEqual(token2, token1);
+
+    // 2. Partial-failure rollback: simulate RefreshToken.create failing once
+    const originalCreate = RefreshToken.create.bind(RefreshToken);
+    let failOnce = true;
+    t.mock.method(RefreshToken, "create", async (...args) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("Simulated DB insert failure");
+      }
+      return originalCreate(...args);
+    });
+
+    const failedRefreshRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${token2}`]);
+    assert.equal(failedRefreshRes.status, 500);
+    assert.equal(
+      extractCookieValue(failedRefreshRes.headers["set-cookie"], "refreshToken"),
+      null,
+      "transient 500 should not clear client refresh cookie",
+    );
+
+    // Because rotation was rolled back, token2 still rotates cleanly on retry
+    const retryRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${token2}`]);
+    assert.equal(retryRes.status, 200);
+    const token3 = extractCookieValue(retryRes.headers["set-cookie"], "refreshToken");
+    assert.ok(token3);
+
+    // 3. Expired refresh token record is rejected and family is revoked
+    await RefreshToken.updateOne(
+      { tokenHash: hashToken(token3) },
+      { $set: { expiresAt: new Date(Date.now() - 1000) } },
+    );
+    const expiredTokenRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${token3}`]);
+    assert.equal(expiredTokenRes.status, 401);
+
+    // 4. Refresh fails with 401 and revokes token family when user has been deleted
+    const deletedReg = await request(app).post("/api/auth/register").send({
+      name: "Deleted User",
+      email: "deleted@example.com",
+      password: "Password123!",
+    });
+    assert.equal(deletedReg.status, 201);
+    const deletedUserToken = extractCookieValue(deletedReg.headers["set-cookie"], "refreshToken");
+    await User.deleteOne({ email: "deleted@example.com" });
+
+    const refreshDeletedUser = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", [`refreshToken=${deletedUserToken}`]);
+    assert.equal(refreshDeletedUser.status, 401);
+
+    const storedAfterDelete = await RefreshToken.findOne({ tokenHash: hashToken(deletedUserToken) });
+    assert.ok(storedAfterDelete.revokedAt instanceof Date);
   });
 });
