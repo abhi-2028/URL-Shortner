@@ -12,6 +12,7 @@ process.env.FRONTEND_URL = "http://localhost:5173";
 const { default: app } = await import("../app.js");
 const { hashPassword, comparePassword } = await import("../src/utils/password.js");
 const { default: ShortUrl } = await import("../src/models/shortUrl.model.js");
+const { default: User } = await import("../src/models/user.model.js");
 const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
@@ -43,6 +44,43 @@ describe("URL Shortener API", () => {
     const legacyHash = await bcrypt.hash("LegacyPass123!", 4);
     assert.equal(await comparePassword("LegacyPass123!", legacyHash), true);
     assert.equal(await comparePassword("WrongPass!", legacyHash), false);
+  });
+
+  it("logs in and rejects registration for a legacy mixed-case email", async () => {
+    const password = "LegacyPass123!";
+    await User.create({
+      name: "Legacy Case User",
+      email: "Legacy.User@Example.com",
+      password: await hashPassword(password),
+    });
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: "legacy.user@example.com",
+      password,
+    });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.body.user.email, "Legacy.User@Example.com");
+
+    const registerRes = await request(app).post("/api/auth/register").send({
+      name: "Duplicate Case User",
+      email: "LEGACY.USER@example.com",
+      password,
+    });
+    assert.equal(registerRes.status, 409);
+  });
+
+  it("accepts non-empty login credentials without registration-specific limits", async () => {
+    const invalidEmailRes = await request(app).post("/api/auth/login").send({
+      email: "not-an-email",
+      password: "Password123!",
+    });
+    assert.equal(invalidEmailRes.status, 401);
+
+    const longPasswordRes = await request(app).post("/api/auth/login").send({
+      email: "missing@example.com",
+      password: "a".repeat(129),
+    });
+    assert.equal(longPasswordRes.status, 401);
   });
 
   it("validates URL input and creates anonymous short links with redirect", async () => {

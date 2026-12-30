@@ -8,11 +8,13 @@ export const findUserByEmail = async (email) => {
     return null;
   }
 
-  // Match normalized lowercase first while preserving lookup for legacy mixed-case accounts.
-  if (trimmed !== normalized) {
-    return User.findOne({ email: { $in: [normalized, trimmed] } });
+  const normalizedUser = await User.findOne({ email: normalized });
+  if (normalizedUser) {
+    return normalizedUser;
   }
-  return User.findOne({ email: normalized });
+
+  const escapedEmail = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return User.findOne({ email: new RegExp(`^${escapedEmail}$`, "i") });
 };
 
 export const findUserById = async (id) => {

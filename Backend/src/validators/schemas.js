@@ -43,11 +43,10 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string({ message: "Email is required" }).trim().email("Valid email is required").max(254),
+  email: z.string({ message: "Email is required" }).trim().min(1, "Email is required"),
   password: z
     .string({ message: "Password is required" })
-    .min(1, "Password is required")
-    .max(128, "Password must be 128 characters or fewer"),
+    .min(1, "Password is required"),
 });
 
 const expiresAtSchema = z
