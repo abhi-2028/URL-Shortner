@@ -3,22 +3,33 @@ import { getCustomShortUrl, saveShortUrl, updateUrlById } from "../dao/shortUrl.
 import { BadRequestError, ConflictError, NotFoundError } from "../utils/errorHandler.js";
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
-const RESERVED_SLUGS = new Set(["auth", "dashboard", "api", "health"]);
+export const RESERVED_SLUGS = new Set(["auth", "dashboard", "not-found", "api", "health"]);
+const MAX_URL_LENGTH = 2048;
+const MAX_NANOID_RETRIES = 3;
 
 export const validateHttpUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== "string") {
     throw new BadRequestError("URL is required");
   }
 
+  const trimmed = rawUrl.trim();
+  if (trimmed.length > MAX_URL_LENGTH) {
+    throw new BadRequestError(`URL must be ${MAX_URL_LENGTH} characters or fewer`);
+  }
+
   let parsed;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(trimmed);
   } catch {
     throw new BadRequestError("Invalid URL format");
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new BadRequestError("Only http and https URLs are allowed");
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new BadRequestError("URLs with embedded credentials are not allowed");
   }
 
   return parsed.toString();
@@ -47,17 +58,30 @@ const validateCustomSlug = async (rawSlug, excludeId = null) => {
   return customSlug;
 };
 
-const resolveShortCode = async (slug) => {
+const saveWithUniqueSlug = async ({ url, userId = null, slug = null, expiresAt = null }) => {
   const customSlug = await validateCustomSlug(slug);
   if (customSlug) {
+    await saveShortUrl(customSlug, url, userId, expiresAt);
     return customSlug;
   }
 
-  const shortUrl = await generateNanoId(7);
-  if (!shortUrl) {
-    throw new Error("Failed to generate short URL");
+  for (let attempt = 0; attempt < MAX_NANOID_RETRIES; attempt += 1) {
+    const generated = await generateNanoId(7);
+    if (!generated) {
+      throw new Error("Failed to generate short URL");
+    }
+    try {
+      await saveShortUrl(generated, url, userId, expiresAt);
+      return generated;
+    } catch (error) {
+      if (error instanceof ConflictError && attempt < MAX_NANOID_RETRIES - 1) {
+        continue;
+      }
+      throw error;
+    }
   }
-  return shortUrl;
+
+  throw new ConflictError("Could not allocate a unique short URL, please retry");
 };
 
 export const parseExpiresAt = (expiresAt) => {
@@ -75,16 +99,12 @@ export const parseExpiresAt = (expiresAt) => {
 };
 
 export const createShortUrlWithoutUser = async (url, slug = null) => {
-  const shortUrl = await resolveShortCode(slug);
-  await saveShortUrl(shortUrl, url);
-  return shortUrl;
+  return saveWithUniqueSlug({ url, slug });
 };
 
 export const createShortUrlWithUser = async (url, userId, slug = null, expiresAt = null) => {
-  const shortUrl = await resolveShortCode(slug);
   const validExpiresAt = parseExpiresAt(expiresAt);
-  await saveShortUrl(shortUrl, url, userId, validExpiresAt);
-  return shortUrl;
+  return saveWithUniqueSlug({ url, userId, slug, expiresAt: validExpiresAt });
 };
 
 export const updateUserShortUrl = async (id, userId, payload = {}) => {

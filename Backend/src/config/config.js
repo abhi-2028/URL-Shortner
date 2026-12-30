@@ -1,3 +1,5 @@
+import "./env.js";
+
 const isProduction = process.env.NODE_ENV === "production";
 
 export const ACCESS_TOKEN_EXPIRES_IN = "15m";

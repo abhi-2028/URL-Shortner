@@ -24,7 +24,7 @@ export const saveShortUrl = async (shortUrl, longUrl, userId, expiresAt = null) 
     if (error.code === 11000) {
       throw new ConflictError("Short URL already exists");
     }
-    throw new Error(error);
+    throw error;
   }
 };
 
@@ -79,7 +79,7 @@ export const getUrlsByUserId = async (
 
   const filter = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
   const sortOrder = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safePage = Math.min(1000, Math.max(1, Number.parseInt(page, 10) || 1));
   const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 5));
   const skip = (safePage - 1) * safeLimit;
 
@@ -112,7 +112,7 @@ export const updateUrlById = async (id, userId, updates) => {
     if (error.code === 11000) {
       throw new ConflictError("Custom short URL already exists");
     }
-    throw new Error(error);
+    throw error;
   }
 };
 
