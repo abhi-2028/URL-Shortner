@@ -2,15 +2,11 @@ import { getLinkStatus } from './urlUtils.js';
 
 const UrlStatsStrip = ({ urls, total, hasActiveFilters }) => {
   const activeCount = urls.filter((item) => getLinkStatus(item).label === 'Active').length;
-  const pausedOrExpiredCount = urls.length - activeCount;
+  const pausedCount = urls.filter((item) => getLinkStatus(item).label === 'Paused').length;
+  const expiredCount = urls.filter((item) => getLinkStatus(item).label === 'Expired').length;
   const pageClicks = urls.reduce((sum, item) => sum + (Number(item.clicks) || 0), 0);
 
   const metrics = [
-    {
-      label: hasActiveFilters ? 'Matching links' : 'Total links',
-      value: total,
-      hint: hasActiveFilters ? 'Current filter' : 'In your account',
-    },
     {
       label: 'Active',
       value: activeCount,
@@ -18,8 +14,14 @@ const UrlStatsStrip = ({ urls, total, hasActiveFilters }) => {
       dot: 'bg-emerald-600',
     },
     {
-      label: 'Paused / Expired',
-      value: pausedOrExpiredCount,
+      label: 'Paused',
+      value: pausedCount,
+      hint: 'On this page',
+      dot: 'bg-amber-500',
+    },
+    {
+      label: 'Expired',
+      value: expiredCount,
       hint: 'On this page',
       dot: 'bg-amber-500',
     },
@@ -31,19 +33,15 @@ const UrlStatsStrip = ({ urls, total, hasActiveFilters }) => {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-[#E5E5E0] bg-[#E5E5E0] lg:grid-cols-4">
-      {metrics.map((metric) => (
-        <div key={metric.label} className="bg-white px-4 py-3.5">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6B6B65]">
-            {metric.dot && <span className={`h-1.5 w-1.5 rounded-full ${metric.dot}`} />}
-            {metric.label}
-          </div>
-          <div className="tabular-nums mt-1.5 text-[22px] font-semibold leading-none tracking-[-0.03em] text-[#0D0D0D]">
-            {metric.value}
-          </div>
-          <p className="mt-1.5 text-[11px] text-[#8C8C85]">{metric.hint}</p>
-        </div>
+    <div aria-label={hasActiveFilters ? 'Matching links on this page' : 'Links on this page'} className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-ink-muted">
+      <span className="mr-1 font-bold text-ink">On this page</span>
+      {metrics.slice(0, 3).map((metric) => (
+        <span key={metric.label} className="inline-flex items-center gap-2 tabular-nums">
+          {metric.dot && <span className={`h-2 w-2 rounded-full ${metric.dot}`} />}
+          <span>{metric.value} {metric.label.toLowerCase()}</span>
+        </span>
       ))}
+      <span className="tabular-nums">{pageClicks} clicks</span>
     </div>
   );
 };

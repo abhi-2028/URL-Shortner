@@ -49,17 +49,25 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
       return;
     }
 
-    onSave({
-      id: item.id,
-      updates: {
-        url: formattedUrl,
-        slug: trimmedSlug,
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-      },
-    });
+    const updates = {};
+    if (formattedUrl !== (item.full || '').trim()) updates.url = formattedUrl;
+    if (trimmedSlug !== (item.short || '').trim()) updates.slug = trimmedSlug;
+    const initialExpiry = toDateTimeLocal(item.expiresAt);
+    if (expiresAt !== initialExpiry) {
+      updates.expiresAt = expiresAt ? new Date(expiresAt).toISOString() : null;
+    }
+    if (Object.keys(updates).length === 0) return;
+    onSave({ id: item.id, updates });
   };
 
   const displayedError = validationError || errorMessage;
+  const slugChanged = slug.trim() !== (item.short || '').trim();
+  const initialUrl = (item.full || '').trim();
+  const initialExpiry = toDateTimeLocal(item.expiresAt);
+  const unchanged =
+    destinationUrl.trim() === initialUrl &&
+    slug.trim() === (item.short || '').trim() &&
+    expiresAt === initialExpiry;
 
   return (
     <div
@@ -68,18 +76,18 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
       aria-label="Edit short URL"
       aria-describedby="edit-modal-desc"
       onClick={() => !isSaving && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0D]/45 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40 p-0 backdrop-blur-[1px]"
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[12px] border border-[#E5E5E0] bg-white p-5 shadow-[0_24px_60px_-20px_rgba(13,13,13,0.3)] focus:outline-none sm:p-6"
+        className="h-full max-h-[100dvh] w-full overflow-y-auto border-l border-line bg-white p-5 shadow-dialog focus:outline-none sm:w-[564px] sm:p-10"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-[#0D0D0D]">
-              Edit short link
+            <h3 className="font-display text-[28px] tracking-[-0.04em] text-ink">
+              Edit link
             </h3>
             <p id="edit-modal-desc" className="mt-0.5 text-[12.5px] text-[#6B6B65]">
               Changes take effect immediately on the next redirect.
@@ -130,6 +138,11 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
               maxLength={40}
               className="font-mono text-[13px]"
             />
+            {slugChanged && (
+              <p role="alert" className="mt-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Changing the slug breaks shared links and QR codes that still use /{item.short}.
+              </p>
+            )}
           </div>
 
           <div>
@@ -184,7 +197,7 @@ const EditUrlModal = ({ item, isSaving, errorMessage, onSave, onClose }) => {
             <Button
               type="submit"
               size="sm"
-              disabled={isSaving}
+              disabled={isSaving || unchanged}
               className="min-h-10 sm:min-h-0"
             >
               {isSaving ? 'Saving...' : 'Save changes'}

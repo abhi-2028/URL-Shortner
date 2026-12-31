@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 
-const MENU_WIDTH_PX = 188;
+const MENU_WIDTH_PX = 236;
 const ESTIMATED_MENU_HEIGHT_PX = 240;
 
 const UrlActionsMenu = ({
@@ -112,6 +112,18 @@ const UrlActionsMenu = ({
 
   return (
     <div ref={containerRef} className="inline-flex shrink-0 items-center justify-end gap-1">
+      <a
+        role="menuitem"
+        href={item.shortUrl}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => setMenuPos(null)}
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus:bg-[#F4F4F2] focus:text-[#0D0D0D] focus:outline-none sm:px-2.5 sm:py-1.5 sm:text-[12.5px]"
+      >
+        <ExternalLink className="h-4 w-4 text-[#3548E4] sm:h-3.5 sm:w-3.5" />
+        Open in new tab
+      </a>
+
       <button
         type="button"
         onClick={onCopy}

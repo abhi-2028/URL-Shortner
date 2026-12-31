@@ -1,4 +1,4 @@
-import { Calendar, MousePointerClick } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import UrlActionsMenu from './UrlActionsMenu.jsx';
 import { formatDate } from './UserUrl/urlUtils.js';
 
@@ -26,7 +26,7 @@ const UrlMobileCard = ({
           <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} />
           {status.label}
         </span>
-
+        <span className="tabular-nums mr-auto text-[14px] font-bold text-ink">{item.clicks} clicks</span>
         <UrlActionsMenu
           item={item}
           isCopied={isCopied}
@@ -56,11 +56,6 @@ const UrlMobileCard = ({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F4F2] pt-2.5">
-        <span className="tabular-nums inline-flex items-center gap-1.5 rounded-[5px] border border-[#E5E5E0] bg-[#FAFAFA] px-2 py-0.5 text-[12px] font-medium text-[#3F3F3B]">
-          <MousePointerClick className="h-3 w-3 text-[#0F766E]" aria-hidden="true" />
-          {item.clicks} {item.clicks === 1 ? 'click' : 'clicks'}
-        </span>
-
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#8C8C85]">
           {createdLabel && (
             <span className="inline-flex items-center gap-1">

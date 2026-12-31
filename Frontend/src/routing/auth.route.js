@@ -12,4 +12,7 @@ export const authRoute = createRoute({
   path: '/auth',
   component: lazyRouteComponent(() => import('../pages/AuthPage.jsx')),
   beforeLoad: redirectIfAuthenticated,
+  validateSearch: (search) => ({
+    mode: search.mode === 'register' ? 'register' : undefined,
+  }),
 });

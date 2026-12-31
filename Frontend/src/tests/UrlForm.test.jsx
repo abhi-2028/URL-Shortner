@@ -12,6 +12,9 @@ const mockCreateShortUrl = vi.fn();
 vi.mock('../api/shortUrl.api.js', () => ({
   createShortUrl: (...args) => mockCreateShortUrl(...args),
 }));
+vi.mock('../api/user.api.js', () => ({
+  getCurrentUser: vi.fn().mockResolvedValue({ user: { id: 'u1', name: 'Abhirup' } }),
+}));
 
 function renderUrlForm({ isAuthenticated = false } = {}) {
   const store = configureStore({

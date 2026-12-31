@@ -15,6 +15,7 @@ vi.mock('../api/user.api.js', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  Link: ({ children, ...props }) => <a {...props}>{children}</a>,
 }));
 
 function renderLoginForm(switchMode = vi.fn()) {

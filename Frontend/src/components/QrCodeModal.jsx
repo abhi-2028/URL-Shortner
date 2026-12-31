@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Download, X } from 'lucide-react';
 import { useModalAccessibility } from '../hooks/useModalAccessibility.js';
@@ -6,17 +6,24 @@ import Button from './ui/Button.jsx';
 
 const QrCodeModal = ({ url, filename = 'short-url-qr.png', onClose }) => {
   const canvasWrapRef = useRef(null);
+  const [exportError, setExportError] = useState('');
   const dialogRef = useModalAccessibility({ onClose });
 
   const handleDownload = () => {
     const canvas = canvasWrapRef.current?.querySelector('canvas');
-    if (!canvas) return;
-
-    const pngUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.href = pngUrl;
-    link.download = filename;
-    link.click();
+    if (!canvas) {
+      setExportError('QR preview could not be exported. Close and try again.');
+      return;
+    }
+    try {
+      const pngUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = pngUrl;
+      link.download = filename;
+      link.click();
+    } catch {
+      setExportError('QR preview could not be exported. Close and try again.');
+    }
   };
 
   return (
@@ -26,13 +33,13 @@ const QrCodeModal = ({ url, filename = 'short-url-qr.png', onClose }) => {
       aria-label="QR Code Preview"
       aria-describedby="qr-modal-url"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0D]/45 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-[2px]"
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[94dvh] w-full max-w-xs overflow-y-auto rounded-[12px] border border-[#E5E5E0] bg-white p-4 text-center shadow-[0_24px_60px_-20px_rgba(13,13,13,0.3)] focus:outline-none sm:p-6"
+        className="max-h-[94dvh] w-full max-w-[456px] overflow-y-auto rounded-[20px] border border-line bg-white p-5 text-center shadow-dialog focus:outline-none sm:p-6"
       >
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
@@ -58,10 +65,12 @@ const QrCodeModal = ({ url, filename = 'short-url-qr.png', onClose }) => {
 
         <div
           ref={canvasWrapRef}
-          className="mx-auto mt-3 inline-flex max-w-full rounded-[10px] border border-[#E5E5E0] bg-[#FAFAFA] p-2 sm:mt-4 sm:p-3 [&_canvas]:!h-32 [&_canvas]:!w-32 sm:[&_canvas]:!h-44 sm:[&_canvas]:!w-44 [@media(max-height:460px)]:!mt-2.5 [@media(max-height:460px)]:[&_canvas]:!h-32 [@media(max-height:460px)]:[&_canvas]:!w-32"
+          className="mx-auto mt-3 inline-flex max-w-full rounded-[10px] border border-line bg-canvas p-2 [&_canvas]:!h-[222px] [&_canvas]:!w-[222px] sm:mt-4 sm:p-3 sm:[&_canvas]:!h-[256px] sm:[&_canvas]:!w-[256px]"
         >
-          <QRCodeCanvas value={url} size={176} marginSize={2} level="M" />
+          <QRCodeCanvas value={url} size={1024} marginSize={4} level="M" />
         </div>
+
+        {exportError && <p role="alert" className="mt-3 text-[13px] text-danger">{exportError}</p>}
 
         <div className="mt-3 flex items-center justify-center gap-2 sm:mt-5 [@media(max-height:460px)]:!mt-3">
           <Button

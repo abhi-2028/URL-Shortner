@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
@@ -10,6 +10,7 @@ import Button from './ui/Button.jsx';
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef(null);
   const { isAuthenticated, user } = useSelector((state) => state.auth);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const dispatch = useDispatch();
@@ -32,11 +33,23 @@ const Navbar = () => {
 
   const closeMobile = () => setMobileOpen(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [mobileOpen]);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E5E0] bg-white/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 bg-white">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
+        className="mx-auto flex h-[98px] max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-0"
       >
         <Link
           to="/"
@@ -83,19 +96,21 @@ const Navbar = () => {
                 to="/auth"
                 className="inline-flex h-8 items-center justify-center rounded-[7px] px-3 text-[13.5px] font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
               >
-                Login
+                Sign in
               </Link>
               <Link
                 to="/auth"
-                className="inline-flex h-8 items-center justify-center rounded-[7px] border border-[#0D0D0D] bg-[#0D0D0D] px-3.5 text-[13px] font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#262624] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D0D0D]/25 focus-visible:ring-offset-1"
+                search={{ mode: 'register' }}
+                className="inline-flex h-11 items-center justify-center rounded-[10px] border border-ink bg-ink px-5 text-[14px] font-display text-white transition-colors hover:bg-[#26324D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:ring-offset-2"
               >
-                Get started
+                Create account
               </Link>
             </>
           )}
         </div>
 
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
@@ -147,14 +162,15 @@ const Navbar = () => {
                   onClick={closeMobile}
                   className="flex min-h-11 items-center justify-center rounded-[8px] border border-[#E5E5E0] bg-white px-4 text-sm font-medium text-[#0D0D0D] hover:bg-[#F4F4F2]"
                 >
-                  Login
+                  Sign in
                 </Link>
                 <Link
                   to="/auth"
+                  search={{ mode: 'register' }}
                   onClick={closeMobile}
                   className="flex min-h-11 items-center justify-center rounded-[8px] bg-[#0D0D0D] px-4 text-sm font-medium text-white hover:bg-[#262624]"
                 >
-                  Get started
+                  Create account
                 </Link>
               </>
             )}

@@ -15,7 +15,7 @@ const DeleteUrlModal = lazy(() => import('./DeleteUrlModal.jsx'));
 const EditUrlModal = lazy(() => import('./EditUrlModal.jsx'));
 const QrCodeModal = lazy(() => import('./QrCodeModal.jsx'));
 
-const UserUrl = () => {
+const UserUrl = ({ onCreate }) => {
   const [copiedId, setCopiedId] = useState(null);
   const [qrItem, setQrItem] = useState(null);
   const copyTimerRef = useRef(null);
@@ -142,12 +142,13 @@ const UserUrl = () => {
               Reset filters
             </Button>
           ) : (
-            <a
-              href="#create-link"
+            <button
+              type="button"
+              onClick={() => onCreate?.({ currentTarget: document.activeElement })}
               className="mt-4 inline-flex h-8 items-center justify-center rounded-[7px] border border-[#E5E5E0] bg-white px-3.5 text-[12.5px] font-medium text-[#0D0D0D] transition-colors hover:bg-[#F4F4F2]"
             >
               Create your first link
-            </a>
+            </button>
           )}
         </div>
       ) : (
