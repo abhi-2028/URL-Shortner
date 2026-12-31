@@ -1,18 +1,27 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowLeft, LayoutGrid, Link2, LogOut, PlusCircle } from 'lucide-react';
+import { LogOut, Plus, X } from 'lucide-react';
 import { logoutUser } from '../api/user.api.js';
 import { logout } from '../store/slice/authSlice.js';
 import UrlForm from '../components/UrlForm.jsx';
 import UserUrl from '../components/UserUrl.jsx';
 import BrandMark from '../components/ui/BrandMark.jsx';
+import ShortUrlResult from '../components/ShortUrlResult.jsx';
 
 const DashboardPage = () => {
   const { user } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createdResult, setCreatedResult] = useState(null);
+  const createTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (window.location.hash === '#create-link') setCreateOpen(true);
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -23,8 +32,23 @@ const DashboardPage = () => {
       dispatch(logout());
       queryClient.removeQueries({ queryKey: ['currentUser'] });
       queryClient.removeQueries({ queryKey: ['userUrls'] });
+      setCreatedResult(null);
       navigate({ to: '/' });
     }
+  };
+
+  const openCreate = (event) => {
+    createTriggerRef.current = event?.currentTarget || document.activeElement;
+    setCreateOpen(true);
+  };
+
+  const closeCreate = () => {
+    setCreateOpen(false);
+    window.requestAnimationFrame(() => createTriggerRef.current?.focus());
+  };
+
+  const handleCreated = ({ shortUrl, destination }) => {
+    setCreatedResult({ shortUrl, destination });
   };
 
   const displayName = user?.name || user?.email || 'Account';
@@ -36,138 +60,66 @@ const DashboardPage = () => {
     .join('');
 
   return (
-    <div className="flex min-h-screen bg-[#FAFAFA] text-[#0D0D0D]">
-      {/* Desktop Workspace Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[#E5E5E0] bg-white lg:flex">
-        <div className="flex h-16 items-center border-b border-[#F4F4F2] px-5">
-          <Link
-            to="/"
-            className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/30 focus-visible:ring-offset-2"
-          >
-            <BrandMark />
-          </Link>
-        </div>
-
-        <nav aria-label="Dashboard navigation" className="flex-1 space-y-1 px-3 py-4">
-          <a
-            href="#overview"
-            className="flex items-center gap-2.5 rounded-[7px] bg-[#F4F4F2] px-3 py-2 text-[13.5px] font-medium text-[#0D0D0D]"
-          >
-            <LayoutGrid className="h-4 w-4 text-[#0F766E]" />
-            Overview
-          </a>
-          <a
-            href="#create-link"
-            className="flex items-center gap-2.5 rounded-[7px] px-3 py-2 text-[13.5px] font-medium text-[#6B6B65] transition-colors hover:bg-[#FAFAFA] hover:text-[#0D0D0D]"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Create link
-          </a>
-          <a
-            href="#links"
-            className="flex items-center gap-2.5 rounded-[7px] px-3 py-2 text-[13.5px] font-medium text-[#6B6B65] transition-colors hover:bg-[#FAFAFA] hover:text-[#0D0D0D]"
-          >
-            <Link2 className="h-4 w-4" />
-            Your links
-          </a>
-
-          <div className="my-3 border-t border-[#F4F4F2]" />
-
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 rounded-[7px] px-3 py-2 text-[13px] font-medium text-[#6B6B65] transition-colors hover:bg-[#FAFAFA] hover:text-[#0D0D0D]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Shortli
-          </Link>
-        </nav>
-
-        <div className="border-t border-[#E5E5E0] p-3">
-          <div className="flex items-center gap-2.5 rounded-[8px] px-2 py-2">
-            <span
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[#0D0D0D] text-[11px] font-semibold text-white"
-              aria-hidden="true"
-            >
-              {initials || 'S'}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium text-[#0D0D0D]">{displayName}</p>
-              {user?.email && user?.name && (
-                <p className="truncate text-[11px] text-[#8C8C85]">{user.email}</p>
-              )}
-            </div>
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-30 h-[82px] border-b border-line bg-white">
+        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-4 sm:px-8 lg:px-0">
+          <div className="flex items-center gap-6">
+            <Link to="/" aria-label="Shortli home">
+              <BrandMark />
+            </Link>
+            <span className="hidden h-8 w-px bg-line sm:block" />
+            <span className="hidden text-[14px] font-bold text-ink-muted sm:inline">Workspace</span>
           </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-[7px] px-3 py-2 text-[13px] font-medium text-[#6B6B65] transition-colors hover:bg-red-50 hover:text-[#B91C1C]"
-          >
-            <LogOut className="h-4 w-4" />
-            Logout
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile/Tablet Workspace Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[#E5E5E0] bg-white/95 px-4 backdrop-blur-md lg:hidden">
-          <Link to="/" className="shrink-0">
-            <BrandMark size="sm" />
-          </Link>
-
           <div className="flex items-center gap-2">
-            <span className="hidden max-w-[140px] truncate text-xs text-[#6B6B65] sm:inline">
-              {displayName}
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E5E5E0] bg-white px-2.5 text-xs font-medium text-[#3F3F3B] hover:bg-red-50 hover:text-[#B91C1C]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
+            <Link to="/" className="hidden min-h-11 items-center gap-2 px-3 text-[14px] font-bold text-ink-muted hover:text-ink md:inline-flex">
+              Home
+            </Link>
+            <span className="hidden max-w-[160px] truncate text-[14px] font-bold text-ink md:inline" title={displayName}>{displayName}</span>
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent" aria-label={displayName}>{initials}</span>
+            <button type="button" onClick={handleLogout} className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line px-3 text-[14px] font-bold text-ink hover:bg-subtle">
+              <LogOut className="h-4 w-4" strokeWidth={1.8} />
+              <span className="hidden sm:inline">Log out</span>
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <div id="overview" className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-[#0D0D0D] sm:text-[26px]">
-                Workspace
-              </h1>
-              <p className="mt-0.5 text-[13.5px] text-[#6B6B65]">
-                Create short links, customize slugs, set expiry dates, and manage active redirects.
-              </p>
+      <main id="overview" className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8 lg:px-0">
+        {createdResult && (
+          <div className="mb-4 rounded-[16px] border border-line bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="font-display text-[14px] text-ink">Link created</p>
+              <button type="button" onClick={() => setCreatedResult(null)} aria-label="Dismiss created link" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-ink-muted hover:bg-subtle"><X className="h-4 w-4" /></button>
             </div>
-            <Link
-              to="/"
-              className="hidden text-[12.5px] font-medium text-[#0F766E] hover:underline lg:inline"
-            >
-              shortli landing page
-            </Link>
+            <ShortUrlResult shortUrl={createdResult.shortUrl} variant="banner" onReset={() => setCreatedResult(null)} />
           </div>
+        )}
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h1 className="font-display text-[32px] leading-none tracking-[-0.04em] text-ink sm:text-[38px]">Your links</h1>
+          <button type="button" onClick={openCreate} className="inline-flex min-h-[52px] items-center gap-2 rounded-[10px] bg-accent px-5 text-[15px] font-display text-white hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:ring-offset-2">
+            <Plus className="h-5 w-5" strokeWidth={1.8} /> New link
+          </button>
+        </div>
+        <UserUrl onCreate={openCreate} />
+      </main>
 
-          <section
-            id="create-link"
-            className="mt-6 rounded-[12px] border border-[#E5E5E0] bg-white p-4 shadow-[0_6px_24px_-16px_rgba(13,13,13,0.12)] sm:p-5"
-          >
-            <div className="mb-3.5 flex items-center justify-between gap-2">
-              <h2 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
-                Create a short link
-              </h2>
-              <span className="font-mono text-[11px] text-[#8C8C85]">url-sml.vercel.app</span>
+      {createOpen && (
+        <div role="dialog" aria-modal="true" aria-label="New link" onMouseDown={(event) => event.target === event.currentTarget && closeCreate()} className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-[1px]">
+          <div role="document" className="flex h-full max-h-[100dvh] w-full flex-col bg-white shadow-dialog sm:w-[564px] sm:pb-0">
+            <div className="flex items-start justify-between px-5 pt-5 sm:px-10 sm:pt-10">
+              <div>
+                <h2 className="font-display text-[28px] tracking-[-0.04em] text-ink sm:text-[34px]">New link</h2>
+                <p className="mt-2 text-[14px] text-ink-muted">Only the destination is required.</p>
+              </div>
+              <button type="button" onClick={closeCreate} aria-label="Close new link" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-ink-muted hover:bg-subtle"><X className="h-5 w-5" /></button>
             </div>
-            <UrlForm />
-          </section>
-
-          <div className="mt-6">
-            <UserUrl />
+            <div className="mx-5 mt-5 border-t border-line sm:mx-10" />
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-10">
+              <UrlForm variant="panel" suppressResult onCreated={handleCreated} onClose={closeCreate} />
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useDispatch } from 'react-redux';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { registerUser } from '../api/user.api.js';
@@ -7,7 +7,7 @@ import { login } from '../store/slice/authSlice.js';
 import Button from './ui/Button.jsx';
 import Input from './ui/Input.jsx';
 
-const RegisterForm = ({ state }) => {
+const RegisterForm = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,12 +45,12 @@ const RegisterForm = ({ state }) => {
   };
 
   return (
-    <div className="rounded-[12px] border border-[#E5E5E0] bg-white p-6 shadow-[0_14px_38px_-24px_rgba(13,13,13,0.16)] sm:p-7">
-      <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-[#0D0D0D]">
-        Create your Shortli account
+    <div>
+      <h1 className="font-display text-[34px] leading-tight tracking-[-0.04em] text-ink sm:text-[44px]">
+        Create your account
       </h1>
-      <p className="mt-1 text-[13.5px] text-[#6B6B65]">
-        Start shortening and managing your links.
+      <p className="mt-2 text-[16px] text-ink-muted">
+        Choose custom links and track their clicks.
       </p>
 
       {error && (
@@ -114,7 +114,7 @@ const RegisterForm = ({ state }) => {
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="Choose a password"
               autoComplete="new-password"
               minLength={6}
               maxLength={128}
@@ -131,6 +131,7 @@ const RegisterForm = ({ state }) => {
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+          <p className="mt-1.5 text-[13px] text-ink-muted">Use 6 to 128 characters.</p>
         </div>
 
         <Button type="submit" disabled={loading} className="w-full">
@@ -145,15 +146,8 @@ const RegisterForm = ({ state }) => {
         </Button>
       </form>
 
-      <p className="mt-5 border-t border-[#F4F4F2] pt-4 text-center text-[13px] text-[#6B6B65]">
-        Already have an account?{' '}
-        <button
-          type="button"
-          onClick={() => state(true)}
-          className="cursor-pointer font-medium text-[#0F766E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
-        >
-          Sign in
-        </button>
+      <p className="mt-5 text-center text-[13px] text-ink-muted">
+        Already have an account? <Link to="/auth" search={{}} className="font-bold text-accent hover:underline">Sign in</Link>
       </p>
     </div>
   );

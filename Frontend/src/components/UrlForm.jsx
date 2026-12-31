@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { ArrowRight, Link2, Loader2 } from 'lucide-react';
 import { createShortUrl } from '../api/shortUrl.api.js';
+import { getCurrentUser } from '../api/user.api.js';
 import ShortUrlResult from './ShortUrlResult.jsx';
 import Button from './ui/Button.jsx';
 import Input from './ui/Input.jsx';
@@ -13,7 +14,7 @@ const getMinDateTimeLocal = () => {
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
 };
 
-const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
+const UrlForm = ({ variant = 'default', onCreated, onUrlChange, suppressResult = false, onClose }) => {
   const [url, setUrl] = useState('');
   const [customSlug, setCustomSlug] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
@@ -25,6 +26,7 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
   const queryClient = useQueryClient();
 
   const isHero = variant === 'hero';
+  const isPanel = variant === 'panel';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,6 +44,14 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
 
     setIsLoading(true);
     try {
+      if (isAuthenticated) {
+        const session = await getCurrentUser();
+        if (!session?.user) {
+          setError('Your session has expired. Sign in again before creating this link.');
+          setIsLoading(false);
+          return;
+        }
+      }
       const generated = await createShortUrl(
         url.trim(),
         isAuthenticated ? customSlug : '',
@@ -53,6 +63,7 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
       setCustomSlug('');
       setExpiresAt('');
       queryClient.invalidateQueries({ queryKey: ['userUrls'] });
+      if (isPanel) onClose?.();
     } catch (err) {
       setError(err.message || 'Could not create short URL.');
     } finally {
@@ -88,8 +99,8 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
                   setUrl(e.target.value);
                   onUrlChange?.(e.target.value);
                 }}
-                placeholder="Paste a long URL (https://...)"
-                className={`pl-10 ${isHero ? 'h-12 text-[14.5px]' : 'h-10'}`}
+                placeholder="Paste a long URL"
+                className={`pl-10 ${isHero ? 'h-[56px] text-[16px]' : 'h-[52px]'}`}
               />
             </div>
 
@@ -163,7 +174,7 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
           </p>
         )}
 
-        {!isHero && (
+        {(!isHero && !isPanel) && (
           <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading ? (
               <>
@@ -175,9 +186,17 @@ const UrlForm = ({ variant = 'default', onCreated, onUrlChange }) => {
             )}
           </Button>
         )}
-      </form>
 
-      <ShortUrlResult shortUrl={shortUrl} />
+        {isPanel && (
+          <div className="fixed bottom-0 left-0 right-0 flex gap-3 border-t border-line bg-white px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:absolute sm:bottom-0 sm:left-auto sm:right-0 sm:w-[564px] sm:px-10">
+            <Button variant="secondary" size="lg" disabled={isLoading} onClick={onClose} className="flex-1">Cancel</Button>
+            <Button type="submit" size="lg" disabled={isLoading} className="flex-[1.4]">
+              {isLoading ? <><Loader2 className="h-4 w-4 animate-spin" />Shortening...</> : <>Shorten URL<ArrowRight className="h-4 w-4" /></>}
+            </Button>
+          </div>
+        )}
+      </form>
+      {!suppressResult && <ShortUrlResult shortUrl={shortUrl} />}
     </div>
   );
 };

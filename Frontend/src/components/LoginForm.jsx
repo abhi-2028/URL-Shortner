@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useDispatch } from 'react-redux';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginUser } from '../api/user.api.js';
@@ -7,7 +7,7 @@ import { login } from '../store/slice/authSlice.js';
 import Button from './ui/Button.jsx';
 import Input from './ui/Input.jsx';
 
-const LoginForm = ({ state }) => {
+const LoginForm = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -39,11 +39,11 @@ const LoginForm = ({ state }) => {
   };
 
   return (
-    <div className="rounded-[12px] border border-[#E5E5E0] bg-white p-6 shadow-[0_14px_38px_-24px_rgba(13,13,13,0.16)] sm:p-7">
-      <h1 className="text-[20px] font-semibold tracking-[-0.025em] text-[#0D0D0D]">
-        Welcome back to Shortli
+    <div>
+      <h1 className="font-display text-[34px] leading-tight tracking-[-0.04em] text-ink sm:text-[44px]">
+        Welcome back
       </h1>
-      <p className="mt-1 text-[13.5px] text-[#6B6B65]">
+      <p className="mt-2 text-[16px] text-ink-muted">
         Sign in to manage your short links.
       </p>
 
@@ -119,15 +119,8 @@ const LoginForm = ({ state }) => {
         </Button>
       </form>
 
-      <p className="mt-5 border-t border-[#F4F4F2] pt-4 text-center text-[13px] text-[#6B6B65]">
-        Don&apos;t have an account?{' '}
-        <button
-          type="button"
-          onClick={() => state(false)}
-          className="cursor-pointer font-medium text-[#0F766E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
-        >
-          Create one
-        </button>
+      <p className="mt-5 text-center text-[13px] text-ink-muted">
+        New to Shortli? <Link to="/auth" search={{ mode: 'register' }} className="font-bold text-accent hover:underline">Create an account</Link>
       </p>
     </div>
   );

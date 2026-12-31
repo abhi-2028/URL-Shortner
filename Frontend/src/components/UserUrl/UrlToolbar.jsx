@@ -45,7 +45,7 @@ const UrlToolbar = ({
           type="search"
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by URL or slug..."
+          placeholder="Search by destination or slug"
           aria-label="Search your short URLs"
           className="h-10 w-full rounded-[8px] border border-[#E5E5E0] bg-white pl-9 pr-9 text-sm text-[#0D0D0D] placeholder:text-[#8C8C85] transition-colors hover:border-[#D1D1CA] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 md:h-9 md:text-[13.5px]"
         />

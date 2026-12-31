@@ -13,8 +13,8 @@ const QrCodeButton = ({ url, filename = 'short-url-qr.png', className = '' }) =>
         onClick={() => setOpen(true)}
         className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E5E5E0] bg-white px-3 py-1.5 text-xs font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 ${className}`}
       >
-        <QrCode className="h-3.5 w-3.5 text-[#0F766E]" />
-        QR Code
+        <QrCode className="h-4 w-4" />
+        QR code
       </button>
 
       {open && (

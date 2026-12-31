@@ -3,8 +3,8 @@ import { ArrowUpRight } from 'lucide-react';
 import BrandMark from './ui/BrandMark.jsx';
 
 const Footer = () => (
-  <footer className="border-t border-[#E5E5E0] bg-white">
-    <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+  <footer className="border-t border-line bg-white">
+    <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center sm:px-8 lg:px-0">
       <div className="flex items-center gap-4">
         <Link to="/" className="inline-flex">
           <BrandMark size="sm" />

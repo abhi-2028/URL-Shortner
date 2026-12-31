@@ -12,13 +12,13 @@ const DeleteUrlModal = ({ item, isDeleting, errorMessage, onConfirm, onClose }) 
       aria-label="Confirm delete short URL"
       aria-describedby="delete-modal-desc"
       onClick={() => !isDeleting && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0D]/45 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]"
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[12px] border border-[#E5E5E0] bg-white p-5 shadow-[0_24px_60px_-20px_rgba(13,13,13,0.3)] focus:outline-none sm:p-6"
+        className="max-h-[90dvh] w-full max-w-[490px] overflow-y-auto rounded-[20px] border border-line bg-white p-5 shadow-dialog focus:outline-none sm:p-6"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-red-200 bg-red-50 text-[#B91C1C]">

@@ -1,6 +1,6 @@
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#0D0D0D] text-white border border-[#0D0D0D] hover:bg-[#262624] hover:border-[#262624] focus-visible:ring-[#0D0D0D]/25 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+    'bg-[#3548E4] text-white border border-[#3548E4] hover:bg-[#2636BD] hover:border-[#2636BD] focus-visible:ring-[#3548E4]/30 shadow-[0_1px_2px_rgba(53,72,228,0.18)]',
   secondary:
     'bg-white text-[#0D0D0D] border border-[#E5E5E0] hover:bg-[#F4F4F2] hover:border-[#D1D1CA] focus-visible:ring-[#0D0D0D]/15',
   accent:
@@ -8,7 +8,7 @@ const VARIANT_CLASSES = {
   ghost:
     'bg-transparent text-[#3F3F3B] border border-transparent hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:ring-[#0D0D0D]/15',
   danger:
-    'bg-[#B91C1C] text-white border border-[#B91C1C] hover:bg-[#991B1B] hover:border-[#991B1B] focus-visible:ring-[#B91C1C]/25',
+    'bg-[#BA273B] text-white border border-[#BA273B] hover:bg-[#9D1F31] hover:border-[#9D1F31] focus-visible:ring-[#BA273B]/25',
 };
 
 const SIZE_CLASSES = {

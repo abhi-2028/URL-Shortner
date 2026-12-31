@@ -13,6 +13,8 @@ const RootLayout = () => {
     const queryClient = useQueryClient();
     const pathname = useRouterState({ select: (state) => state.location.pathname });
     const isDashboard = pathname.startsWith('/dashboard');
+    const isAuth = pathname.startsWith('/auth');
+    const isPublicShell = !isDashboard && !isAuth;
     const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
     const isAuthenticatedRef = useRef(isAuthenticated);
 
@@ -48,8 +50,8 @@ const RootLayout = () => {
     }, [dispatch, navigate, queryClient]);
 
     return (
-        <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#0D0D0D]">
-            {!isDashboard && <Navbar />}
+        <div className="flex min-h-screen flex-col bg-canvas text-ink">
+            {isPublicShell && <Navbar />}
             <main className="flex-1">
                 <Suspense
                     fallback={
@@ -61,7 +63,7 @@ const RootLayout = () => {
                     <Outlet />
                 </Suspense>
             </main>
-            {!isDashboard && <Footer />}
+            {isPublicShell && <Footer />}
         </div>
     );
 };

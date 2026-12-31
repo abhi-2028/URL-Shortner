@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useSelector } from 'react-redux';
 import LoginForm from '../components/LoginForm.jsx';
 import RegisterForm from '../components/RegisterForm.jsx';
 import BrandMark from '../components/ui/BrandMark.jsx';
 
 const AuthPage = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  const { mode } = useSearch({ from: '/auth' });
+  const isLogin = mode !== 'register';
   const { isAuthenticated } = useSelector((state) => state.auth);
   const navigate = useNavigate();
 
@@ -17,45 +18,29 @@ const AuthPage = () => {
   }, [isAuthenticated, navigate]);
 
   return (
-    <section className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#FAFAFA] px-4 py-12 sm:py-16">
-      <div
-        aria-hidden="true"
-        className="bg-hairline-grid pointer-events-none absolute inset-0 opacity-65 [mask-image:radial-gradient(ellipse_65%_65%_at_50%_40%,#000_25%,transparent_100%)]"
-      />
-
-      <div className="relative w-full max-w-[420px]">
-        <div className="mb-6 flex justify-center">
-          <BrandMark />
+    <section className="grid min-h-screen grid-cols-1 bg-white lg:grid-cols-[46%_54%]">
+      <aside className="hidden min-h-screen flex-col justify-between bg-ink px-12 py-12 lg:flex xl:px-16">
+        <BrandMark inverted />
+        <div>
+          <h2 className="font-display text-[64px] leading-[1.02] tracking-[-0.06em] text-white">
+            Your links,<br /><span className="text-accent-bright">under control.</span>
+          </h2>
+          <img src="/art/shortli-night.svg" alt="" width="580" height="480" className="mt-10 max-h-[480px] w-full max-w-[580px]" />
         </div>
-
-        <div className="mb-4 grid grid-cols-2 rounded-[9px] border border-[#E5E5E0] bg-[#F4F4F2] p-1">
-          <button
-            type="button"
-            onClick={() => setIsLogin(true)}
-            aria-pressed={isLogin}
-            className={`cursor-pointer rounded-[6px] py-1.5 text-[13px] font-medium transition-colors ${
-              isLogin
-                ? 'bg-white text-[#0D0D0D] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-[#6B6B65] hover:text-[#0D0D0D]'
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsLogin(false)}
-            aria-pressed={!isLogin}
-            className={`cursor-pointer rounded-[6px] py-1.5 text-[13px] font-medium transition-colors ${
-              !isLogin
-                ? 'bg-white text-[#0D0D0D] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-[#6B6B65] hover:text-[#0D0D0D]'
-            }`}
-          >
-            Create account
-          </button>
+        <span />
+      </aside>
+      <div className="flex min-h-screen flex-col bg-white">
+        <header className="flex h-[98px] items-center justify-between px-4 sm:px-8 lg:px-12">
+          <div className="lg:hidden"><BrandMark /></div>
+          <Link to="/" className="ml-auto inline-flex min-h-11 items-center gap-2 text-[14px] font-bold text-ink-muted hover:text-ink">
+            <span aria-hidden="true">←</span> Back to home
+          </Link>
+        </header>
+        <div className="flex flex-1 items-center justify-center px-4 pb-12 sm:px-8 lg:px-12">
+          <div className="w-full max-w-[428px]">
+            {isLogin ? <LoginForm /> : <RegisterForm />}
+          </div>
         </div>
-
-        {isLogin ? <LoginForm state={setIsLogin} /> : <RegisterForm state={setIsLogin} />}
       </div>
     </section>
   );
