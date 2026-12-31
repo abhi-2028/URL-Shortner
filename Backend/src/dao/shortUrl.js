@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import urlSchema from "./../models/shortUrl.model.js";
 import { ConflictError } from "../utils/errorHandler.js";
 
@@ -50,9 +51,50 @@ export const getCustomShortUrl = async (slug) => {
   return await urlSchema.findOne({ short: slug });
 };
 
+export const findUrlByIdAndUser = async (id, userId) => {
+  return await urlSchema.findOne({ _id: id, user: userId });
+};
+
+export const bulkIncrementClicks = async (entries) => {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { submittedEntries: [] };
+  }
+
+  const submittedEntries = entries.filter(({ id, count }) => {
+    return mongoose.isObjectIdOrHexString(id) && Number.isFinite(count) && count > 0;
+  });
+  if (submittedEntries.length === 0) {
+    return { submittedEntries: [] };
+  }
+
+  const operations = submittedEntries.map(({ id, count }) => ({
+    updateOne: {
+      filter: { _id: new mongoose.Types.ObjectId(id) },
+      update: { $inc: { clicks: count } },
+    },
+  }));
+
+  try {
+    await urlSchema.bulkWrite(operations, { ordered: false });
+    return { submittedEntries };
+  } catch (error) {
+    if (error && typeof error === "object") {
+      error.submittedEntries = submittedEntries;
+    }
+    throw error;
+  }
+};
+
 export const getUrlsByUserId = async (
   userId,
-  { search = "", status = "all", sort = "newest", page = 1, limit = 5 } = {},
+  {
+    search = "",
+    status = "all",
+    sort = "newest",
+    page = 1,
+    limit = 5,
+    pendingClicksMap = null,
+  } = {},
 ) => {
   const andConditions = [{ user: userId }];
   const trimmedSearch = typeof search === "string" ? search.trim() : "";
@@ -83,6 +125,36 @@ export const getUrlsByUserId = async (
   const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 5));
   const skip = (safePage - 1) * safeLimit;
 
+  const hasPendingForClickSort =
+    sort === "clicks" && pendingClicksMap && Object.keys(pendingClicksMap).length > 0;
+
+  if (hasPendingForClickSort) {
+    const allDocs = await urlSchema.find(filter);
+    allDocs.sort((a, b) => {
+      const aId = String(a._id);
+      const bId = String(b._id);
+      const aPending = Object.hasOwn(pendingClicksMap, aId) ? pendingClicksMap[aId] : 0;
+      const bPending = Object.hasOwn(pendingClicksMap, bId) ? pendingClicksMap[bId] : 0;
+      const clickDiff = b.clicks + bPending - (a.clicks + aPending);
+      if (clickDiff !== 0) return clickDiff;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+    const total = allDocs.length;
+    const urls = allDocs.slice(skip, skip + safeLimit);
+    const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+
+    return {
+      urls,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages,
+      },
+    };
+  }
+
   const [urls, total] = await Promise.all([
     urlSchema.find(filter).sort(sortOrder).skip(skip).limit(safeLimit),
     urlSchema.countDocuments(filter),
@@ -101,10 +173,15 @@ export const getUrlsByUserId = async (
   };
 };
 
-export const updateUrlById = async (id, userId, updates) => {
+export const updateUrlById = async (id, userId, updates, expectedShort = null) => {
+  const filter = { _id: id, user: userId };
+  if (expectedShort !== null) {
+    filter.short = expectedShort;
+  }
+
   try {
     return await urlSchema.findOneAndUpdate(
-      { _id: id, user: userId },
+      filter,
       { $set: updates },
       { returnDocument: "after" },
     );
@@ -116,7 +193,11 @@ export const updateUrlById = async (id, userId, updates) => {
   }
 };
 
+export const deleteAndReturnUrlById = async (id, userId) => {
+  return urlSchema.findOneAndDelete({ _id: id, user: userId });
+};
+
 export const deleteUrlById = async (id, userId) => {
-  const result = await urlSchema.deleteOne({ _id: id, user: userId });
-  return result.deletedCount > 0;
+  const deleted = await deleteAndReturnUrlById(id, userId);
+  return Boolean(deleted);
 };

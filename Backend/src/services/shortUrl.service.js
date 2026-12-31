@@ -1,5 +1,11 @@
 import { generateNanoId } from "../utils/helper.js";
-import { getCustomShortUrl, saveShortUrl, updateUrlById } from "../dao/shortUrl.js";
+import {
+  findUrlByIdAndUser,
+  getCustomShortUrl,
+  saveShortUrl,
+  updateUrlById,
+} from "../dao/shortUrl.js";
+import { invalidateShortUrlCache } from "./redirectCache.service.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../utils/errorHandler.js";
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
@@ -62,6 +68,7 @@ const saveWithUniqueSlug = async ({ url, userId = null, slug = null, expiresAt =
   const customSlug = await validateCustomSlug(slug);
   if (customSlug) {
     await saveShortUrl(customSlug, url, userId, expiresAt);
+    await invalidateShortUrlCache(customSlug);
     return customSlug;
   }
 
@@ -72,6 +79,7 @@ const saveWithUniqueSlug = async ({ url, userId = null, slug = null, expiresAt =
     }
     try {
       await saveShortUrl(generated, url, userId, expiresAt);
+      await invalidateShortUrlCache(generated);
       return generated;
     } catch (error) {
       if (error instanceof ConflictError && attempt < MAX_NANOID_RETRIES - 1) {
@@ -137,10 +145,30 @@ export const updateUserShortUrl = async (id, userId, payload = {}) => {
     throw new BadRequestError("No valid fields provided for update");
   }
 
-  const updated = await updateUrlById(id, userId, updates);
-  if (!updated) {
+  const existing = await findUrlByIdAndUser(id, userId);
+  if (!existing) {
     throw new NotFoundError("Short URL not found");
   }
 
+  let updated = await updateUrlById(id, userId, updates, existing.short);
+  let replacedSlug = existing.short;
+
+  if (!updated) {
+    const latest = await findUrlByIdAndUser(id, userId);
+    if (!latest) {
+      throw new NotFoundError("Short URL not found");
+    }
+    replacedSlug = latest.short;
+    updated = await updateUrlById(id, userId, updates, latest.short);
+    if (!updated) {
+      const stillExists = await findUrlByIdAndUser(id, userId);
+      if (!stillExists) {
+        throw new NotFoundError("Short URL not found");
+      }
+      throw new ConflictError("Short URL was modified concurrently, please retry");
+    }
+  }
+
+  await invalidateShortUrlCache(replacedSlug, updated.short);
   return updated;
 };

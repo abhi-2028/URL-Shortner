@@ -107,6 +107,7 @@ URL-Shortner/
 ```env
 PORT=3000
 MONGO_URI=mongodb://localhost:27017/urlshortner
+REDIS_URL=redis://localhost:6379
 JWT_SECRET=your_long_random_secret
 JWT_REFRESH_SECRET=your_separate_long_random_refresh_secret
 APP_URL=http://localhost:3000
@@ -114,6 +115,7 @@ FRONTEND_URL=http://localhost:5173
 NODE_ENV=development
 ```
 
+- `REDIS_URL` is optional. When configured, `GET /:id` uses a Redis read-through cache (with `60s` negative caching and write-behind click buffering flushed every `10s` and on graceful shutdown). When unset or unavailable, redirects fail open to atomic MongoDB queries.
 - `JWT_REFRESH_SECRET` is optional and falls back to `JWT_SECRET` if omitted.
 - In production on Render, set `NODE_ENV=production` (enables `secure: true` cookies and redacts raw `500` error messages), `APP_URL=https://url-sml.vercel.app`, and `FRONTEND_URL=https://url-sml.vercel.app`.
 
@@ -151,6 +153,14 @@ npm run dev      # Start Vite dev server
 npm test         # Run Vitest unit & component tests
 npm run build    # Build production bundle
 ```
+
+### 3. Docker Compose (Backend + MongoDB + Redis)
+
+```bash
+docker compose up --build
+```
+
+Builds `Backend/Dockerfile` and starts the API on `http://localhost:3000` alongside `mongo:7` and `redis:7-alpine` with health checks and persistent volumes.
 
 ---
 
