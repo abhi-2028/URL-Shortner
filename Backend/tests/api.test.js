@@ -15,6 +15,8 @@ const { default: ShortUrl } = await import("../src/models/shortUrl.model.js");
 const { default: RefreshToken } = await import("../src/models/refreshToken.model.js");
 const { default: User } = await import("../src/models/user.model.js");
 const { hashToken } = await import("../src/utils/helper.js");
+const { setRedisClientForTest } = await import("../src/config/redis.js");
+const { flushPendingClicks } = await import("../src/services/redirectCache.service.js");
 const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
@@ -471,5 +473,141 @@ describe("URL Shortener API", () => {
 
     const storedAfterDelete = await RefreshToken.findOne({ tokenHash: hashToken(deletedUserToken) });
     assert.ok(storedAfterDelete.revokedAt instanceof Date);
+  });
+
+  it("uses Redis read-through redirect cache, negative cache, click buffering, invalidation, and fail-open fallback", async () => {
+    const store = new Map();
+    const hashes = new Map();
+    let failGet = false;
+
+    const fakeRedis = {
+      isReady: true,
+      async get(key) {
+        if (failGet) throw new Error("Simulated Redis outage");
+        return store.has(key) ? store.get(key) : null;
+      },
+      async set(key, value) {
+        store.set(key, value);
+        return "OK";
+      },
+      async del(keys) {
+        const list = Array.isArray(keys) ? keys : [keys];
+        let count = 0;
+        for (const k of list) {
+          if (store.delete(k)) count += 1;
+          if (hashes.delete(k)) count += 1;
+        }
+        return count;
+      },
+      async exists(key) {
+        return store.has(key) || hashes.has(key) ? 1 : 0;
+      },
+      async hIncrBy(key, field, delta) {
+        const map = hashes.get(key) || new Map();
+        const next = (map.get(field) || 0) + delta;
+        map.set(field, next);
+        hashes.set(key, map);
+        return next;
+      },
+      async hmGet(key, fields) {
+        const map = hashes.get(key) || new Map();
+        return fields.map((f) => (map.has(f) ? String(map.get(f)) : null));
+      },
+      async rename(oldKey, newKey) {
+        if (!hashes.has(oldKey)) throw new Error("ERR no such key");
+        hashes.set(newKey, hashes.get(oldKey));
+        hashes.delete(oldKey);
+        return "OK";
+      },
+      async hGetAll(key) {
+        const map = hashes.get(key);
+        if (!map) return {};
+        return Object.fromEntries([...map.entries()].map(([k, v]) => [k, String(v)]));
+      },
+    };
+
+    setRedisClientForTest(fakeRedis);
+    try {
+      const agent = request.agent(app);
+      await agent.post("/api/auth/register").send({
+        name: "Cache User",
+        email: "cache@example.com",
+        password: "Password123!",
+      });
+
+      // 1. Missing slug gets negative-cached
+      const missRes = await request(app).get("/cache-later");
+      assert.equal(missRes.status, 302);
+      assert.equal(store.get("shorturl:cache-later"), "__NOT_FOUND__");
+
+      // 2. Creating that slug invalidates the negative cache immediately
+      const createRes = await agent.post("/api/create").send({
+        url: "https://example.com/cached",
+        slug: "cache-later",
+      });
+      assert.equal(createRes.status, 201);
+      assert.equal(store.has("shorturl:cache-later"), false);
+
+      // 3. First redirect warms cache; second redirect hits cache and buffers clicks
+      const hit1 = await request(app).get("/cache-later");
+      const hit2 = await request(app).get("/cache-later");
+      assert.equal(hit1.status, 302);
+      assert.equal(hit1.headers.location, "https://example.com/cached");
+      assert.equal(hit2.status, 302);
+      assert.ok(store.has("shorturl:cache-later"));
+
+      // MongoDB click count is still 0 before flush, while GET /api/urls overlays buffered clicks (2)
+      const docBeforeFlush = await ShortUrl.findOne({ short: "cache-later" });
+      assert.equal(docBeforeFlush.clicks, 0);
+
+      const dashboardBeforeFlush = await agent.get("/api/urls").query({ search: "cache-later" });
+      assert.equal(dashboardBeforeFlush.body.urls[0].clicks, 2);
+
+      // 4. Flush persists accumulated clicks into MongoDB and clears Redis hash
+      const flushResult = await flushPendingClicks();
+      assert.equal(flushResult.flushed, 2);
+      const docAfterFlush = await ShortUrl.findOne({ short: "cache-later" });
+      assert.equal(docAfterFlush.clicks, 2);
+
+      // 5. Renaming slug flushes pending clicks under old slug and invalidates both keys
+      await request(app).get("/cache-later");
+      const renameRes = await agent
+        .patch(`/api/urls/${docAfterFlush._id}`)
+        .send({ slug: "cache-renamed" });
+      assert.equal(renameRes.status, 200);
+      assert.equal(store.has("shorturl:cache-later"), false);
+
+      const renamedDoc = await ShortUrl.findById(docAfterFlush._id);
+      assert.equal(renamedDoc.clicks, 3);
+
+      // 6. Pause invalidates cache and blocks redirects
+      await request(app).get("/cache-renamed");
+      assert.ok(store.has("shorturl:cache-renamed"));
+      const pauseRes = await agent
+        .patch(`/api/urls/${renamedDoc._id}`)
+        .send({ isActive: false });
+      assert.equal(pauseRes.status, 200);
+      assert.equal(store.has("shorturl:cache-renamed"), false);
+
+      const pausedRedirect = await request(app).get("/cache-renamed");
+      assert.equal(pausedRedirect.status, 302);
+      assert.equal(pausedRedirect.headers.location, "http://localhost:5173/not-found");
+
+      // 7. Fail-open: when Redis errors, redirect still falls back to MongoDB
+      await agent.patch(`/api/urls/${renamedDoc._id}`).send({ isActive: true });
+      failGet = true;
+      const fallbackRedirect = await request(app).get("/cache-renamed");
+      assert.equal(fallbackRedirect.status, 302);
+      assert.equal(fallbackRedirect.headers.location, "https://example.com/cached");
+      failGet = false;
+
+      // 8. Delete removes cached entry
+      store.set("shorturl:cache-renamed", JSON.stringify({ full: "https://example.com/cached", isActive: true, expiresAt: null }));
+      const deleteRes = await agent.delete(`/api/urls/${renamedDoc._id}`);
+      assert.equal(deleteRes.status, 200);
+      assert.equal(store.has("shorturl:cache-renamed"), false);
+    } finally {
+      setRedisClientForTest(null);
+    }
   });
 });

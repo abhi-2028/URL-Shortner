@@ -1,5 +1,11 @@
 import { generateNanoId } from "../utils/helper.js";
-import { getCustomShortUrl, saveShortUrl, updateUrlById } from "../dao/shortUrl.js";
+import {
+  findUrlByIdAndUser,
+  getCustomShortUrl,
+  saveShortUrl,
+  updateUrlById,
+} from "../dao/shortUrl.js";
+import { flushPendingClicks, invalidateShortUrlCache } from "./redirectCache.service.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../utils/errorHandler.js";
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
@@ -62,6 +68,7 @@ const saveWithUniqueSlug = async ({ url, userId = null, slug = null, expiresAt =
   const customSlug = await validateCustomSlug(slug);
   if (customSlug) {
     await saveShortUrl(customSlug, url, userId, expiresAt);
+    await invalidateShortUrlCache(customSlug);
     return customSlug;
   }
 
@@ -72,6 +79,7 @@ const saveWithUniqueSlug = async ({ url, userId = null, slug = null, expiresAt =
     }
     try {
       await saveShortUrl(generated, url, userId, expiresAt);
+      await invalidateShortUrlCache(generated);
       return generated;
     } catch (error) {
       if (error instanceof ConflictError && attempt < MAX_NANOID_RETRIES - 1) {
@@ -137,10 +145,21 @@ export const updateUserShortUrl = async (id, userId, payload = {}) => {
     throw new BadRequestError("No valid fields provided for update");
   }
 
+  const existing = await findUrlByIdAndUser(id, userId);
+  if (!existing) {
+    throw new NotFoundError("Short URL not found");
+  }
+
+  // Persist pending Redis clicks under the old slug before renaming it in MongoDB.
+  if (updates.short && updates.short !== existing.short) {
+    await flushPendingClicks();
+  }
+
   const updated = await updateUrlById(id, userId, updates);
   if (!updated) {
     throw new NotFoundError("Short URL not found");
   }
 
+  await invalidateShortUrlCache(existing.short, updated.short);
   return updated;
 };

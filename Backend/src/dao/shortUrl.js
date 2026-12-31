@@ -50,6 +50,25 @@ export const getCustomShortUrl = async (slug) => {
   return await urlSchema.findOne({ short: slug });
 };
 
+export const findUrlByIdAndUser = async (id, userId) => {
+  return await urlSchema.findOne({ _id: id, user: userId });
+};
+
+export const bulkIncrementClicks = async (entries) => {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return;
+  }
+
+  const operations = entries.map(({ slug, count }) => ({
+    updateOne: {
+      filter: { short: slug },
+      update: { $inc: { clicks: count } },
+    },
+  }));
+
+  await urlSchema.bulkWrite(operations, { ordered: false });
+};
+
 export const getUrlsByUserId = async (
   userId,
   { search = "", status = "all", sort = "newest", page = 1, limit = 5 } = {},
@@ -116,7 +135,11 @@ export const updateUrlById = async (id, userId, updates) => {
   }
 };
 
+export const deleteAndReturnUrlById = async (id, userId) => {
+  return urlSchema.findOneAndDelete({ _id: id, user: userId });
+};
+
 export const deleteUrlById = async (id, userId) => {
-  const result = await urlSchema.deleteOne({ _id: id, user: userId });
-  return result.deletedCount > 0;
+  const deleted = await deleteAndReturnUrlById(id, userId);
+  return Boolean(deleted);
 };

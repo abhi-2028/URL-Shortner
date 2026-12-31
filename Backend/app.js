@@ -2,6 +2,12 @@ import { validateEnv } from "./src/config/env.js";
 import express from "express";
 import helmet from "helmet";
 import connectDB from "./src/config/db.config.js";
+import { closeRedis, connectRedis } from "./src/config/redis.js";
+import {
+  flushPendingClicks,
+  startClickFlushScheduler,
+  stopClickFlushScheduler,
+} from "./src/services/redirectCache.service.js";
 import shortUrlRoutes from "./src/routes/shortUrl.routes.js";
 import userUrlsRoutes from "./src/routes/userUrls.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
@@ -43,6 +49,8 @@ const startServer = async () => {
   try {
     validateEnv({ requireMongo: true });
     await connectDB();
+    await connectRedis();
+    startClickFlushScheduler();
 
     const PORT = process.env.PORT || 3000;
 
@@ -57,12 +65,15 @@ const startServer = async () => {
       console.log(`${signal} received. Closing server...`);
 
       server.close(async () => {
-        try{
+        try {
+          stopClickFlushScheduler();
+          await flushPendingClicks();
+          await closeRedis();
           await mongoose.connection.close();
           console.log("MongoDB connection closed.");
           process.exit(0);
         } catch (error) {
-          console.error("Error closing MongoDB connection:", error);
+          console.error("Error during graceful shutdown:", error);
           process.exit(1);
         }
       });
