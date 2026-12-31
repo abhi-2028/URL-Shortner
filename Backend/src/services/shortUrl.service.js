@@ -5,7 +5,7 @@ import {
   saveShortUrl,
   updateUrlById,
 } from "../dao/shortUrl.js";
-import { flushPendingClicks, invalidateShortUrlCache } from "./redirectCache.service.js";
+import { invalidateShortUrlCache } from "./redirectCache.service.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../utils/errorHandler.js";
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{2,40}$/;
@@ -150,16 +150,25 @@ export const updateUserShortUrl = async (id, userId, payload = {}) => {
     throw new NotFoundError("Short URL not found");
   }
 
-  // Persist pending Redis clicks under the old slug before renaming it in MongoDB.
-  if (updates.short && updates.short !== existing.short) {
-    await flushPendingClicks();
-  }
+  let updated = await updateUrlById(id, userId, updates, existing.short);
+  let replacedSlug = existing.short;
 
-  const updated = await updateUrlById(id, userId, updates);
   if (!updated) {
-    throw new NotFoundError("Short URL not found");
+    const latest = await findUrlByIdAndUser(id, userId);
+    if (!latest) {
+      throw new NotFoundError("Short URL not found");
+    }
+    replacedSlug = latest.short;
+    updated = await updateUrlById(id, userId, updates, latest.short);
+    if (!updated) {
+      const stillExists = await findUrlByIdAndUser(id, userId);
+      if (!stillExists) {
+        throw new NotFoundError("Short URL not found");
+      }
+      throw new ConflictError("Short URL was modified concurrently, please retry");
+    }
   }
 
-  await invalidateShortUrlCache(existing.short, updated.short);
+  await invalidateShortUrlCache(replacedSlug, updated.short);
   return updated;
 };

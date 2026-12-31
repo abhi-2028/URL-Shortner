@@ -16,7 +16,14 @@ const { default: RefreshToken } = await import("../src/models/refreshToken.model
 const { default: User } = await import("../src/models/user.model.js");
 const { hashToken } = await import("../src/utils/helper.js");
 const { setRedisClientForTest } = await import("../src/config/redis.js");
-const { flushPendingClicks } = await import("../src/services/redirectCache.service.js");
+const {
+  CACHE_KEY_PREFIX,
+  CLICKS_FLUSHING_KEY,
+  CLICKS_HASH_KEY,
+  flushPendingClicks,
+  getPendingClicksForIds,
+  invalidateShortUrlCache,
+} = await import("../src/services/redirectCache.service.js");
 const { default: bcrypt } = await import("bcryptjs");
 
 const TEST_MONGO_URI =
@@ -475,10 +482,12 @@ describe("URL Shortener API", () => {
     assert.ok(storedAfterDelete.revokedAt instanceof Date);
   });
 
-  it("uses Redis read-through redirect cache, negative cache, click buffering, invalidation, and fail-open fallback", async () => {
+  it("uses Redis read-through redirect cache, negative cache, click buffering, invalidation, and fail-open fallback", async (t) => {
     const store = new Map();
     const hashes = new Map();
     let failGet = false;
+    let failDel = false;
+    let failHIncrByMode = null; // null | "deterministic" | "ambiguous-after-apply"
 
     const fakeRedis = {
       isReady: true,
@@ -491,6 +500,7 @@ describe("URL Shortener API", () => {
         return "OK";
       },
       async del(keys) {
+        if (failDel) throw new Error("Simulated Redis del failure");
         const list = Array.isArray(keys) ? keys : [keys];
         let count = 0;
         for (const k of list) {
@@ -499,14 +509,32 @@ describe("URL Shortener API", () => {
         }
         return count;
       },
+      async hDel(key, fields) {
+        const map = hashes.get(key);
+        if (!map) return 0;
+        const list = Array.isArray(fields) ? fields : [fields];
+        let count = 0;
+        for (const f of list) {
+          if (map.delete(f)) count += 1;
+        }
+        if (map.size === 0) hashes.delete(key);
+        return count;
+      },
       async exists(key) {
         return store.has(key) || hashes.has(key) ? 1 : 0;
       },
       async hIncrBy(key, field, delta) {
+        if (failHIncrByMode === "deterministic") {
+          const err = new Error("READONLY You can't write against a read only replica.");
+          throw err;
+        }
         const map = hashes.get(key) || new Map();
         const next = (map.get(field) || 0) + delta;
         map.set(field, next);
         hashes.set(key, map);
+        if (failHIncrByMode === "ambiguous-after-apply") {
+          throw new Error("Socket closed unexpectedly");
+        }
         return next;
       },
       async hmGet(key, fields) {
@@ -519,12 +547,21 @@ describe("URL Shortener API", () => {
         hashes.delete(oldKey);
         return "OK";
       },
+      async renameNX(oldKey, newKey) {
+        if (!hashes.has(oldKey)) throw new Error("ERR no such key");
+        if (hashes.has(newKey)) return false;
+        hashes.set(newKey, hashes.get(oldKey));
+        hashes.delete(oldKey);
+        return true;
+      },
       async hGetAll(key) {
         const map = hashes.get(key);
         if (!map) return {};
         return Object.fromEntries([...map.entries()].map(([k, v]) => [k, String(v)]));
       },
     };
+
+    const redirectKey = (slug) => `${CACHE_KEY_PREFIX}${slug}`;
 
     setRedisClientForTest(fakeRedis);
     try {
@@ -535,10 +572,10 @@ describe("URL Shortener API", () => {
         password: "Password123!",
       });
 
-      // 1. Missing slug gets negative-cached
+      // 1. Missing slug gets negative-cached under redirect namespace
       const missRes = await request(app).get("/cache-later");
       assert.equal(missRes.status, 302);
-      assert.equal(store.get("shorturl:cache-later"), "__NOT_FOUND__");
+      assert.equal(store.get(redirectKey("cache-later")), "__NOT_FOUND__");
 
       // 2. Creating that slug invalidates the negative cache immediately
       const createRes = await agent.post("/api/create").send({
@@ -546,66 +583,150 @@ describe("URL Shortener API", () => {
         slug: "cache-later",
       });
       assert.equal(createRes.status, 201);
-      assert.equal(store.has("shorturl:cache-later"), false);
+      assert.equal(store.has(redirectKey("cache-later")), false);
 
-      // 3. First redirect warms cache; second redirect hits cache and buffers clicks
+      // 3. First redirect warms cache with immutable doc id; second hits cache and buffers by id
       const hit1 = await request(app).get("/cache-later");
       const hit2 = await request(app).get("/cache-later");
       assert.equal(hit1.status, 302);
       assert.equal(hit1.headers.location, "https://example.com/cached");
       assert.equal(hit2.status, 302);
-      assert.ok(store.has("shorturl:cache-later"));
 
-      // MongoDB click count is still 0 before flush, while GET /api/urls overlays buffered clicks (2)
       const docBeforeFlush = await ShortUrl.findOne({ short: "cache-later" });
       assert.equal(docBeforeFlush.clicks, 0);
+      const docId = String(docBeforeFlush._id);
+      const cachedPayload = JSON.parse(store.get(redirectKey("cache-later")));
+      assert.equal(cachedPayload.id, docId);
+      assert.equal(hashes.get(CLICKS_HASH_KEY)?.get(docId), 2);
+
+      // Null-prototype pending clicks map avoids inherited property lookups
+      const pendingMap = await getPendingClicksForIds([docId, "toString"]);
+      assert.equal(Object.getPrototypeOf(pendingMap), null);
+      assert.equal(pendingMap[docId], 2);
 
       const dashboardBeforeFlush = await agent.get("/api/urls").query({ search: "cache-later" });
       assert.equal(dashboardBeforeFlush.body.urls[0].clicks, 2);
 
-      // 4. Flush persists accumulated clicks into MongoDB and clears Redis hash
+      // 4. Click-based sorting incorporates buffered Redis clicks before pagination
+      await agent.post("/api/create").send({
+        url: "https://example.com/lower",
+        slug: "cache-lower",
+      });
+      const sortedRes = await agent.get("/api/urls").query({ sort: "clicks", page: 1, limit: 1 });
+      assert.equal(sortedRes.status, 200);
+      assert.equal(sortedRes.body.urls[0].short, "cache-later");
+      assert.equal(sortedRes.body.urls[0].clicks, 2);
+
+      // 5. Flush persists accumulated clicks into MongoDB and clears Redis hash
       const flushResult = await flushPendingClicks();
       assert.equal(flushResult.flushed, 2);
-      const docAfterFlush = await ShortUrl.findOne({ short: "cache-later" });
+      const docAfterFlush = await ShortUrl.findById(docId);
       assert.equal(docAfterFlush.clicks, 2);
 
-      // 5. Renaming slug flushes pending clicks under old slug and invalidates both keys
+      // 6. Renaming slug preserves immutable doc-id click attribution and invalidates both keys
       await request(app).get("/cache-later");
+      assert.equal(hashes.get(CLICKS_HASH_KEY)?.get(docId), 1);
       const renameRes = await agent
-        .patch(`/api/urls/${docAfterFlush._id}`)
+        .patch(`/api/urls/${docId}`)
         .send({ slug: "cache-renamed" });
       assert.equal(renameRes.status, 200);
-      assert.equal(store.has("shorturl:cache-later"), false);
-
-      const renamedDoc = await ShortUrl.findById(docAfterFlush._id);
+      assert.equal(renameRes.body.url.clicks, 3);
+      assert.equal(store.has(redirectKey("cache-later")), false);
+      await flushPendingClicks();
+      const renamedDoc = await ShortUrl.findById(docId);
       assert.equal(renamedDoc.clicks, 3);
 
-      // 6. Pause invalidates cache and blocks redirects
+      // 7. Pause invalidates cache and blocks redirects (even when del fails initially)
       await request(app).get("/cache-renamed");
-      assert.ok(store.has("shorturl:cache-renamed"));
-      const pauseRes = await agent
-        .patch(`/api/urls/${renamedDoc._id}`)
-        .send({ isActive: false });
+      assert.ok(store.has(redirectKey("cache-renamed")));
+      failDel = true;
+      const pauseRes = await agent.patch(`/api/urls/${docId}`).send({ isActive: false });
       assert.equal(pauseRes.status, 200);
-      assert.equal(store.has("shorturl:cache-renamed"), false);
+      // Pending invalidation falls back to MongoDB instead of serving stale destination
+      const pausedWhileDelFailing = await request(app).get("/cache-renamed");
+      assert.equal(pausedWhileDelFailing.status, 302);
+      assert.equal(pausedWhileDelFailing.headers.location, "http://localhost:5173/not-found");
+      failDel = false;
+      await invalidateShortUrlCache("cache-renamed");
+      assert.equal(store.has(redirectKey("cache-renamed")), false);
 
-      const pausedRedirect = await request(app).get("/cache-renamed");
-      assert.equal(pausedRedirect.status, 302);
-      assert.equal(pausedRedirect.headers.location, "http://localhost:5173/not-found");
+      // 8. Deterministic hIncrBy failure falls back to MongoDB; ambiguous lost-reply does NOT double-count
+      await agent.patch(`/api/urls/${docId}`).send({ isActive: true });
+      await flushPendingClicks();
+      const beforeErrClicks = (await ShortUrl.findById(docId)).clicks;
 
-      // 7. Fail-open: when Redis errors, redirect still falls back to MongoDB
-      await agent.patch(`/api/urls/${renamedDoc._id}`).send({ isActive: true });
+      failHIncrByMode = "deterministic";
+      await request(app).get("/cache-renamed");
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforeErrClicks + 1);
+
+      failHIncrByMode = "ambiguous-after-apply";
+      await request(app).get("/cache-renamed");
+      failHIncrByMode = null;
+      await flushPendingClicks();
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforeErrClicks + 2);
+
+      // 9. Detached flushing batch recovery & partial bulkWrite error re-queueing only failed entries
+      const otherDoc = await ShortUrl.findOne({ short: "cache-lower" });
+      const otherId = String(otherDoc._id);
+      hashes.set(
+        CLICKS_FLUSHING_KEY,
+        new Map([
+          [docId, "2"],
+          [otherId, "5"],
+        ]),
+      );
+
+      const beforePartial = {
+        primary: (await ShortUrl.findById(docId)).clicks,
+        other: (await ShortUrl.findById(otherId)).clicks,
+      };
+      const originalBulkWrite = ShortUrl.bulkWrite.bind(ShortUrl);
+      const mockBulk = t.mock.method(ShortUrl, "bulkWrite", async (ops, opts) => {
+        // Commit only the second op, report index 0 as failed.
+        await originalBulkWrite([ops[1]], opts);
+        const partialErr = new Error("Simulated partial bulk write failure");
+        partialErr.writeErrors = [{ index: 0, errmsg: "Transient write error" }];
+        throw partialErr;
+      });
+      const partialFlush = await flushPendingClicks();
+      mockBulk.mock.restore();
+      assert.ok(partialFlush.error);
+      assert.equal((await ShortUrl.findById(otherId)).clicks, beforePartial.other + 5);
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforePartial.primary);
+      assert.equal(hashes.get(CLICKS_HASH_KEY)?.get(docId), 2);
+      assert.equal(hashes.has(CLICKS_FLUSHING_KEY), false);
+
+      // Retry flushes only the requeued failed entry
+      await flushPendingClicks();
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforePartial.primary + 2);
+
+      // 10. Cleanup failure after DB commit retries del without replaying committed counts
+      const beforeCleanupFail = (await ShortUrl.findById(docId)).clicks;
+      hashes.set(CLICKS_HASH_KEY, new Map([[docId, "3"]]));
+      failDel = true;
+      await flushPendingClicks();
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforeCleanupFail + 3);
+      assert.equal(hashes.has(CLICKS_FLUSHING_KEY), true);
+      failDel = false;
+      await flushPendingClicks();
+      assert.equal((await ShortUrl.findById(docId)).clicks, beforeCleanupFail + 3);
+      assert.equal(hashes.has(CLICKS_FLUSHING_KEY), false);
+
+      // 11. Fail-open: when Redis GET errors, redirect still falls back to MongoDB
       failGet = true;
       const fallbackRedirect = await request(app).get("/cache-renamed");
       assert.equal(fallbackRedirect.status, 302);
       assert.equal(fallbackRedirect.headers.location, "https://example.com/cached");
       failGet = false;
 
-      // 8. Delete removes cached entry
-      store.set("shorturl:cache-renamed", JSON.stringify({ full: "https://example.com/cached", isActive: true, expiresAt: null }));
-      const deleteRes = await agent.delete(`/api/urls/${renamedDoc._id}`);
+      // 12. Delete removes cached entry
+      store.set(
+        redirectKey("cache-renamed"),
+        JSON.stringify({ id: docId, full: "https://example.com/cached", isActive: true, expiresAt: null }),
+      );
+      const deleteRes = await agent.delete(`/api/urls/${docId}`);
       assert.equal(deleteRes.status, 200);
-      assert.equal(store.has("shorturl:cache-renamed"), false);
+      assert.equal(store.has(redirectKey("cache-renamed")), false);
     } finally {
       setRedisClientForTest(null);
     }

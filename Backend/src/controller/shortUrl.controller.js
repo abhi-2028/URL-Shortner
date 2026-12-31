@@ -5,11 +5,16 @@ import {
   validateHttpUrl,
 } from "../services/shortUrl.service.js";
 import {
-  getPendingClicksForSlugs,
+  getAllPendingClicksMap,
   invalidateShortUrlCache,
+  readWithPendingClickConsistency,
   resolveRedirectUrl,
 } from "../services/redirectCache.service.js";
-import { deleteAndReturnUrlById, getUrlsByUserId } from "../dao/shortUrl.js";
+import {
+  deleteAndReturnUrlById,
+  findUrlByIdAndUser,
+  getUrlsByUserId,
+} from "../dao/shortUrl.js";
 import wrapAsync from "../utils/tryCatchWrapper.js";
 import { BadRequestError, NotFoundError } from "../utils/errorHandler.js";
 import mongoose from "mongoose";
@@ -28,6 +33,11 @@ const formatUrlDoc = (item, appUrl, pendingClicks = 0) => ({
   expiresAt: item.expiresAt ?? null,
   createdAt: item.createdAt,
 });
+
+const getOwnPendingClicks = (pendingMap, id) => {
+  const key = String(id);
+  return pendingMap && Object.hasOwn(pendingMap, key) ? pendingMap[key] : 0;
+};
 
 export const createShortUrl = wrapAsync(async (req, res) => {
   const data = req.body || {};
@@ -59,16 +69,26 @@ export const getAllUserUrls = wrapAsync(async (req, res) => {
     page = 1,
     limit = 5,
   } = req.validatedQuery || req.query;
-  const { urls: docs, pagination } = await getUrlsByUserId(req.user._id, {
-    search,
-    status,
-    sort,
-    page,
-    limit,
-  });
-  const pendingMap = await getPendingClicksForSlugs(docs.map((item) => item.short));
-  const urls = docs.map((item) => formatUrlDoc(item, appUrl, pendingMap[item.short] || 0));
-  res.status(200).json({ urls, pagination });
+
+  const { result, pendingMap } = await readWithPendingClickConsistency(
+    async () => {
+      const pendingClicksMap = sort === "clicks" ? await getAllPendingClicksMap() : null;
+      return getUrlsByUserId(req.user._id, {
+        search,
+        status,
+        sort,
+        page,
+        limit,
+        pendingClicksMap,
+      });
+    },
+    (resData) => resData.urls.map((item) => item._id),
+  );
+
+  const urls = result.urls.map((item) =>
+    formatUrlDoc(item, appUrl, getOwnPendingClicks(pendingMap, item._id)),
+  );
+  res.status(200).json({ urls, pagination: result.pagination });
 });
 
 export const updateShortUrl = wrapAsync(async (req, res) => {
@@ -78,10 +98,18 @@ export const updateShortUrl = wrapAsync(async (req, res) => {
   }
 
   const updated = await updateUserShortUrl(id, req.user._id, req.body);
-  const pendingMap = await getPendingClicksForSlugs([updated.short]);
+  const { result: latestDoc, pendingMap } = await readWithPendingClickConsistency(
+    () => findUrlByIdAndUser(updated._id, req.user._id),
+    (doc) => (doc ? [doc._id] : []),
+  );
+  const docForResponse = latestDoc || updated;
   res.status(200).json({
     message: "Short URL updated successfully",
-    url: formatUrlDoc(updated, getAppUrl(), pendingMap[updated.short] || 0),
+    url: formatUrlDoc(
+      docForResponse,
+      getAppUrl(),
+      getOwnPendingClicks(pendingMap, docForResponse._id),
+    ),
   });
 });
 

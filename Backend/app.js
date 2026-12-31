@@ -63,10 +63,10 @@ const startServer = async () => {
       if (isShuttingDown) return;
       isShuttingDown = true;
       console.log(`${signal} received. Closing server...`);
+      stopClickFlushScheduler();
 
       server.close(async () => {
         try {
-          stopClickFlushScheduler();
           await flushPendingClicks();
           await closeRedis();
           await mongoose.connection.close();
