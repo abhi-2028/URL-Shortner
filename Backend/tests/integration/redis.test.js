@@ -308,13 +308,10 @@ describe("Real Redis Integration", { concurrency: 1 }, () => {
       `Expected 0 < TTL <= ${remainingSeconds + 1}, got ${ttl}`,
     );
 
-    await pollUntil(
-      async () => {
-        const res = await getRedirect(expSlug);
-        return res.status === 302 && res.headers.location === NOT_FOUND_URL;
-      },
-      { deadlineMs: 10_000, intervalMs: 250, description: "expiring link to redirect to /not-found" },
-    );
+    await sleep(Math.max(0, expiresAtMs - Date.now()) + 50);
+    const expiredRes = await getRedirect(expSlug);
+    assert.equal(expiredRes.status, 302);
+    assert.equal(expiredRes.headers.location, NOT_FOUND_URL);
 
     await cache.flushPendingClicks();
     assert.equal((await ShortUrl.findById(expId).lean()).clicks, 1);
