@@ -162,6 +162,37 @@ docker compose up --build
 
 Builds `Backend/Dockerfile` and starts the API on `http://localhost:3000` alongside `mongo:7` and `redis:7-alpine` with health checks and persistent volumes.
 
+### 4. Real Redis Integration Tests (Isolated Stack)
+
+Run against disposable `mongo:7` (`127.0.0.1:27018`) and `redis:7-alpine` (`127.0.0.1:6380`) containers without touching your development Compose stack or production credentials:
+
+```bash
+# Bash / Git Bash (from repo root)
+docker compose -p shortli-it -f compose.redis-test.yml up -d --wait
+docker compose -p shortli-it -f compose.redis-test.yml exec -T redis redis-cli ping
+TEST_REDIS_URL=redis://127.0.0.1:6380/0 \
+TEST_MONGO_URI=mongodb://127.0.0.1:27018/shortli_redis_test \
+npm --prefix Backend run test:redis
+docker compose -p shortli-it -f compose.redis-test.yml down -v
+```
+
+```powershell
+# PowerShell (from repo root)
+docker compose -p shortli-it -f compose.redis-test.yml up -d --wait
+try {
+  $env:TEST_REDIS_URL = "redis://127.0.0.1:6380/0"
+  $env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018/shortli_redis_test"
+  npm --prefix Backend run test:redis
+} finally {
+  docker compose -p shortli-it -f compose.redis-test.yml down -v
+}
+```
+
+#### Troubleshooting
+- **Occupied ports (`27018` or `6380`):** Stop the conflicting process or previous test stack (`docker compose -p shortli-it -f compose.redis-test.yml down -v`) before running. Never reuse an unknown running database.
+- **Docker unavailable:** Start Docker Desktop (or the Docker daemon) and confirm `docker info` succeeds before launching `compose.redis-test.yml`.
+- **Failed reconnect after outage test:** Test `05` stops `redis`, verifies fail-open MongoDB redirects, restarts `redis`, and polls up to `20s` for the original `node-redis` client to reconnect. If it times out, inspect `docker compose -p shortli-it -f compose.redis-test.yml logs redis` and check `reconnectStrategy` in `Backend/src/config/redis.js`.
+
 ---
 
 ## Performance & Load-Test Benchmarks
