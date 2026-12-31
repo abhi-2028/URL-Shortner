@@ -74,3 +74,43 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  redis-integration:
+    name: Real Redis Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      TEST_REDIS_URL: redis://127.0.0.1:6380/0
+      TEST_MONGO_URI: mongodb://127.0.0.1:27018/shortli_redis_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: Backend
+        run: npm ci
+
+      - name: Start isolated MongoDB and Redis containers
+        run: docker compose -p shortli-it -f compose.redis-test.yml up -d --wait
+
+      - name: Run real Redis integration tests
+        run: npm --prefix Backend run test:redis
+
+      - name: Collect Compose diagnostics on failure
+        if: failure()
+        run: |
+          docker compose -p shortli-it -f compose.redis-test.yml ps -a
+          docker compose -p shortli-it -f compose.redis-test.yml logs --no-color
+
+      - name: Tear down isolated test stack
+        if: always()
+        run: docker compose -p shortli-it -f compose.redis-test.yml down -v
