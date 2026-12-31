@@ -5,8 +5,6 @@
 A simpler way to shorten, manage, and share your links. Shortli is a full-stack URL shortener built with a layered **Express 5 + MongoDB** REST API and a minimalist, mobile-first **React 19 + Vite** workspace.
 
 - **Live App (Vercel):** https://url-sml.vercel.app
-- **API Base (Render):** https://url-shortner-backend-zaeh.onrender.com
-- **Health Check:** https://url-shortner-backend-zaeh.onrender.com/health
 
 ---
 
