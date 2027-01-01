@@ -1,19 +1,29 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getAllUserUrls } from '../../api/user.api.js';
-import { PAGE_LIMIT } from './urlUtils.js';
+import { MAX_PAGE, PAGE_LIMIT } from './urlUtils.js';
 
 export const useUserUrls = () => {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
-  const [page, setPage] = useState(1);
+  const [page, setPageState] = useState(1);
+
+  const setPage = (nextPage) => {
+    const numeric = Number(nextPage) || 1;
+    setPageState(Math.min(MAX_PAGE, Math.max(1, numeric)));
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-      setPage(1);
+      const trimmed = searchInput.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== trimmed) {
+          setPageState(1);
+        }
+        return trimmed;
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
@@ -37,18 +47,22 @@ export const useUserUrls = () => {
   });
 
   const urls = query.data?.urls || [];
-  const pagination = query.data?.pagination || {
-    page,
-    limit: PAGE_LIMIT,
-    total: urls.length,
-    totalPages: 1,
+  const rawTotalPages = Number(query.data?.pagination?.totalPages) || 1;
+  const pagination = {
+    page: Number(query.data?.pagination?.page) || page,
+    limit: Number(query.data?.pagination?.limit) || PAGE_LIMIT,
+    total:
+      typeof query.data?.pagination?.total === 'number'
+        ? query.data.pagination.total
+        : urls.length,
+    totalPages: Math.max(1, rawTotalPages),
   };
 
   useEffect(() => {
-    if (page > pagination.totalPages) {
-      setPage(pagination.totalPages);
+    if (!query.isPlaceholderData && !query.isLoading && page > pagination.totalPages) {
+      setPageState(pagination.totalPages);
     }
-  }, [page, pagination.totalPages]);
+  }, [page, pagination.totalPages, query.isPlaceholderData, query.isLoading]);
 
   const hasActiveFilters = Boolean(debouncedSearch) || statusFilter !== 'all';
 
@@ -57,7 +71,7 @@ export const useUserUrls = () => {
     setDebouncedSearch('');
     setStatusFilter('all');
     setSortBy('newest');
-    setPage(1);
+    setPageState(1);
   };
 
   return {
@@ -70,12 +84,12 @@ export const useUserUrls = () => {
     statusFilter,
     setStatusFilter: (val) => {
       setStatusFilter(val);
-      setPage(1);
+      setPageState(1);
     },
     sortBy,
     setSortBy: (val) => {
       setSortBy(val);
-      setPage(1);
+      setPageState(1);
     },
     page,
     setPage,

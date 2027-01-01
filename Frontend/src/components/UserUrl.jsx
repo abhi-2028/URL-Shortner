@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Link2, SearchX } from 'lucide-react';
+import { AlertCircle, Link2, Plus, RefreshCw, SearchX } from 'lucide-react';
 import { copyToClipboard } from '../utils/clipboard.js';
 import Toast from './Toast.jsx';
 import UrlListMobile from './UserUrl/UrlListMobile.jsx';
@@ -7,6 +7,7 @@ import UrlPagination from './UserUrl/UrlPagination.jsx';
 import UrlStatsStrip from './UserUrl/UrlStatsStrip.jsx';
 import UrlTable from './UserUrl/UrlTable.jsx';
 import UrlToolbar from './UserUrl/UrlToolbar.jsx';
+import { getSafeShortHost } from './UserUrl/urlUtils.js';
 import { useUrlMutations } from './UserUrl/useUrlMutations.js';
 import { useUserUrls } from './UserUrl/useUserUrls.js';
 import Button from './ui/Button.jsx';
@@ -15,10 +16,11 @@ const DeleteUrlModal = lazy(() => import('./DeleteUrlModal.jsx'));
 const EditUrlModal = lazy(() => import('./EditUrlModal.jsx'));
 const QrCodeModal = lazy(() => import('./QrCodeModal.jsx'));
 
-const UserUrl = ({ onCreate }) => {
+const UserUrl = ({ onCreate, bannerSlot, onMetaChange, onItemUpdated, onItemDeleted }) => {
   const [copiedId, setCopiedId] = useState(null);
   const [qrItem, setQrItem] = useState(null);
   const copyTimerRef = useRef(null);
+  const pendingDeleteFocusRef = useRef(false);
 
   const {
     urls,
@@ -27,6 +29,7 @@ const UserUrl = ({ onCreate }) => {
     isFetching,
     isError,
     error,
+    refetch,
     searchInput,
     setSearchInput,
     statusFilter,
@@ -37,6 +40,20 @@ const UserUrl = ({ onCreate }) => {
     hasActiveFilters,
     resetFilters,
   } = useUserUrls();
+
+  const shortHost = getSafeShortHost(urls);
+
+  useEffect(() => {
+    onMetaChange?.({
+      total: pagination.total,
+      hasActiveFilters,
+      isLoading,
+      isError,
+      shortHost,
+    });
+  }, [pagination.total, hasActiveFilters, isLoading, isError, shortHost, onMetaChange]);
+
+  const lastDeletedItemRef = useRef(null);
 
   const {
     editingItem,
@@ -49,12 +66,30 @@ const UserUrl = ({ onCreate }) => {
     toggleMutation,
     editMutation,
     deleteMutation,
-  } = useUrlMutations();
+  } = useUrlMutations({
+    onItemUpdated,
+    onItemDeleted: (deletedId) => {
+      onItemDeleted?.(deletedId, lastDeletedItemRef.current);
+      lastDeletedItemRef.current = null;
+      pendingDeleteFocusRef.current = true;
+    },
+  });
 
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
+    if (!pendingDeleteFocusRef.current || isFetching) return;
+    pendingDeleteFocusRef.current = false;
+    requestAnimationFrame(() => {
+      const nextTrigger = document.querySelector('[data-more-trigger]');
+      if (nextTrigger instanceof HTMLElement) {
+        nextTrigger.focus();
+      } else {
+        document.getElementById('links-heading')?.focus();
+      }
+    });
+  }, [urls, isFetching]);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
 
   const handleCopy = async (shortUrl, id) => {
@@ -80,19 +115,15 @@ const UserUrl = ({ onCreate }) => {
   };
 
   return (
-    <section id="links" className="space-y-5">
+    <section id="links" className="space-y-4">
       {!isLoading && !isError && (
-        <UrlStatsStrip
-          urls={urls}
-          total={pagination.total}
-          hasActiveFilters={hasActiveFilters}
-        />
+        <UrlStatsStrip urls={urls} hasActiveFilters={hasActiveFilters} />
       )}
 
+      {bannerSlot}
+
       <UrlToolbar
-        total={pagination.total}
         isLoading={isLoading}
-        isError={isError}
         isFetching={isFetching}
         searchInput={searchInput}
         onSearchChange={setSearchInput}
@@ -103,52 +134,70 @@ const UserUrl = ({ onCreate }) => {
       />
 
       {isLoading ? (
-        <div className="space-y-2.5 rounded-[10px] border border-[#E5E5E0] bg-white p-5">
-          {[0, 1, 2].map((idx) => (
+        <div className="space-y-3 rounded-[16px] border border-line bg-white p-5">
+          {[0, 1, 2, 3, 4].map((idx) => (
             <div
               key={idx}
-              className="h-12 animate-pulse rounded-[7px] bg-[#F4F4F2]"
+              className="h-[52px] animate-pulse rounded-[10px] bg-subtle"
               aria-hidden="true"
             />
           ))}
-          <p className="sr-only">Loading your URLs...</p>
+          <p className="sr-only">Loading your URLs…</p>
         </div>
       ) : isError ? (
         <div
           role="alert"
-          className="rounded-[10px] border border-red-200 bg-red-50 p-4 text-[13.5px] text-[#991B1B]"
+          className="flex flex-col items-start justify-between gap-4 rounded-[16px] border border-danger/20 bg-white p-6 sm:flex-row sm:items-center"
         >
-          Error loading your URLs: {error.message}
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-danger-soft text-danger">
+              <AlertCircle className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-[17px] font-bold text-ink">
+                Could not load your links
+              </h2>
+              <p className="mt-1 text-[14px] text-ink-muted">
+                {error?.message || 'Check your connection and try again.'}
+              </p>
+            </div>
+          </div>
+          <Button variant="secondary" size="md" onClick={() => refetch()}>
+            <RefreshCw className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+            Try again
+          </Button>
         </div>
       ) : urls.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed border-[#D1D1CA] bg-white px-6 py-12 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E5E5E0] bg-[#FAFAFA] text-[#6B6B65]">
+        <div className="rounded-[16px] border border-line bg-white px-6 py-14 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-accent-soft text-accent">
             {hasActiveFilters ? (
-              <SearchX className="h-4.5 w-4.5" aria-hidden="true" />
+              <SearchX className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
             ) : (
-              <Link2 className="h-4.5 w-4.5" aria-hidden="true" />
+              <Link2 className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
             )}
           </div>
-          <h3 className="mt-3 text-[14.5px] font-semibold text-[#0D0D0D]">
+          <h2 className="mt-4 font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
             {hasActiveFilters ? 'No matching links' : 'No short links yet'}
-          </h3>
-          <p className="mx-auto mt-1 max-w-xs text-[13px] text-[#6B6B65]">
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-[14.5px] text-ink-muted">
             {hasActiveFilters
               ? 'Try a different search term or reset your active filters.'
-              : 'Paste a URL in the composer above to create your first Shortli link.'}
+              : 'Create your first short link to start managing destinations, expiry dates and QR codes.'}
           </p>
           {hasActiveFilters ? (
-            <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-4">
+            <Button variant="secondary" size="md" onClick={resetFilters} className="mt-5">
               Reset filters
             </Button>
           ) : (
-            <button
-              type="button"
-              onClick={() => onCreate?.({ currentTarget: document.activeElement })}
-              className="mt-4 inline-flex h-8 items-center justify-center rounded-[7px] border border-[#E5E5E0] bg-white px-3.5 text-[12.5px] font-medium text-[#0D0D0D] transition-colors hover:bg-[#F4F4F2]"
+            <Button
+              variant="primary"
+              size="md"
+              onClick={(e) => onCreate?.(e)}
+              className="mt-5"
             >
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Create your first link
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -181,6 +230,8 @@ const UserUrl = ({ onCreate }) => {
             page={pagination.page}
             totalPages={pagination.totalPages}
             total={pagination.total}
+            count={urls.length}
+            limit={pagination.limit}
             onPageChange={setPage}
           />
         </>
@@ -200,6 +251,7 @@ const UserUrl = ({ onCreate }) => {
         <Suspense fallback={null}>
           <EditUrlModal
             item={editingItem}
+            slugPrefix={shortHost}
             isSaving={editMutation.isPending}
             errorMessage={editMutation.isError ? editMutation.error.message : ''}
             onSave={({ id, updates }) => editMutation.mutate({ id, updates })}
@@ -214,7 +266,10 @@ const UserUrl = ({ onCreate }) => {
             item={deletingItem}
             isDeleting={deleteMutation.isPending}
             errorMessage={deleteMutation.isError ? deleteMutation.error.message : ''}
-            onConfirm={() => deleteMutation.mutate(deletingItem.id)}
+            onConfirm={() => {
+              lastDeletedItemRef.current = deletingItem;
+              deleteMutation.mutate(deletingItem.id);
+            }}
             onClose={() => setDeletingItem(null)}
           />
         </Suspense>

@@ -1,6 +1,6 @@
-import { MousePointerClick } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import UrlActionsMenu from '../UrlActionsMenu.jsx';
-import { formatDate, getLinkStatus } from './urlUtils.js';
+import { formatDate, getLinkStatus, splitShortUrl } from './urlUtils.js';
 
 const UrlTable = ({
   urls,
@@ -14,70 +14,92 @@ const UrlTable = ({
   onRequestDelete,
 }) => (
   <div
-    className={`hidden overflow-hidden rounded-[10px] border border-[#E5E5E0] bg-white transition-opacity md:block ${
+    className={`hidden overflow-hidden rounded-[16px] border border-line bg-white transition-opacity md:block ${
       isFetching ? 'opacity-75' : 'opacity-100'
     }`}
   >
-    <table className="w-full table-fixed divide-y divide-[#E5E5E0] text-left text-sm">
-      <thead className="bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B6B65]">
+    <table className="w-full table-fixed text-left text-[14px]">
+      <thead className="border-b border-line bg-subtle/70 text-[11.5px] font-bold uppercase tracking-[0.06em] text-ink-muted">
         <tr>
-          <th className="w-[47%] px-4 py-2.5 lg:w-[50%]">Short Link &amp; Destination</th>
-          <th className="w-[18%] px-4 py-2.5">Status</th>
-          <th className="w-[13%] px-4 py-2.5">Clicks</th>
-          <th className="w-[22%] px-4 py-2.5 text-right lg:w-[19%]">Actions</th>
+          <th className="w-[44%] px-5 py-3 lg:w-[43%]">Link &amp; destination</th>
+          <th className="w-[15%] px-4 py-3">Status</th>
+          <th className="hidden w-[16%] px-4 py-3 lg:table-cell">Created</th>
+          <th className="w-[12%] px-4 py-3 text-right">Clicks</th>
+          <th className="w-[18%] px-5 py-3 text-right lg:w-[14%]">Actions</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-[#F4F4F2]">
+      <tbody className="divide-y divide-line">
         {urls.map((item) => {
           const status = getLinkStatus(item);
+          const { host, path } = splitShortUrl(item.shortUrl, item.short);
           const isTogglingThis =
             toggleMutation.isPending && toggleMutation.variables?.id === item.id;
           const isDeletingThis =
             deleteMutation.isPending && deleteMutation.variables === item.id;
           const createdLabel = formatDate(item.createdAt);
+          const expiresLabel = formatDate(item.expiresAt);
 
           return (
-            <tr key={item.id} className="transition-colors hover:bg-[#FAFAFA]">
-              <td className="px-4 py-3.5">
-                <a
-                  href={item.shortUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block truncate font-mono text-[13.5px] font-medium text-[#0D0D0D] hover:text-[#0F766E] hover:underline"
-                >
-                  {item.shortUrl}
-                </a>
-                <p className="mt-0.5 truncate text-[12px] text-[#6B6B65]" title={item.full}>
-                  {item.full}
-                </p>
-                {createdLabel && (
-                  <p className="mt-0.5 text-[11px] text-[#8C8C85]">Created {createdLabel}</p>
-                )}
+            <tr key={item.id} className="h-[79px] transition-colors hover:bg-canvas/70">
+              <td className="px-5 py-3.5">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent lg:inline-flex"
+                    aria-hidden="true"
+                  >
+                    <Link2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <a
+                      href={item.shortUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={item.shortUrl}
+                      title={item.shortUrl}
+                      className="block truncate font-mono text-[14px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {host && <span className="text-ink-subtle">{host}</span>}
+                      <span className="font-medium text-accent">{path}</span>
+                    </a>
+                    <p
+                      className="mt-0.5 truncate text-[13px] text-ink-muted"
+                      title={item.full}
+                    >
+                      {item.full}
+                    </p>
+                    {createdLabel && (
+                      <p className="mt-0.5 text-[12px] text-ink-subtle lg:hidden">
+                        Created {createdLabel}
+                      </p>
+                    )}
+                    {expiresLabel && (
+                      <p className="mt-0.5 text-[12px] text-ink-subtle">
+                        {status.isExpired ? 'Expired ' : 'Expires '}
+                        {expiresLabel}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </td>
 
               <td className="px-4 py-3.5">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 text-[11.5px] font-medium ${status.badgeClass}`}
+                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12.5px] font-medium ${status.badgeClass}`}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} />
+                  <span className={`h-1.5 w-1.5 rounded-full ${status.dotClass}`} aria-hidden="true" />
                   {status.label}
                 </span>
-                {item.expiresAt && (
-                  <p className="mt-1 truncate text-[11px] text-[#8C8C85]">
-                    {status.isExpired ? 'Exp ' : 'Ends '}
-                    {formatDate(item.expiresAt)}
-                  </p>
-                )}
               </td>
 
-              <td className="px-4 py-3.5">
-                <span className="tabular-nums inline-flex items-center gap-1.5 rounded-[5px] border border-[#E5E5E0] bg-[#FAFAFA] px-2 py-0.5 text-[12px] font-medium text-[#3F3F3B]">
-                  <MousePointerClick className="h-3 w-3 text-[#0F766E]" aria-hidden="true" />
-                  {item.clicks}
-                </span>
+              <td className="hidden px-4 py-3.5 text-[13.5px] text-ink-muted lg:table-cell">
+                {createdLabel || '—'}
               </td>
 
-              <td className="px-4 py-3.5 text-right">
+              <td className="px-4 py-3.5 text-right font-mono text-[14px] font-medium tabular-nums text-ink">
+                {(Number(item.clicks) || 0).toLocaleString()}
+              </td>
+
+              <td className="px-5 py-3.5 text-right">
                 <UrlActionsMenu
                   item={item}
                   isCopied={copiedId === item.id}
