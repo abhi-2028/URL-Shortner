@@ -1,26 +1,53 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
-import { LogOut, Plus, X } from 'lucide-react';
+import { LogOut, Plus } from 'lucide-react';
 import { logoutUser } from '../api/user.api.js';
 import { logout } from '../store/slice/authSlice.js';
+import ShortUrlResult from '../components/ShortUrlResult.jsx';
 import UrlForm from '../components/UrlForm.jsx';
 import UserUrl from '../components/UserUrl.jsx';
 import BrandMark from '../components/ui/BrandMark.jsx';
-import ShortUrlResult from '../components/ShortUrlResult.jsx';
+import Button from '../components/ui/Button.jsx';
+import SidePanel from '../components/ui/SidePanel.jsx';
 
 const DashboardPage = () => {
   const { user } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
   const [createOpen, setCreateOpen] = useState(false);
+  const [createSubmitting, setCreateSubmitting] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
-  const createTriggerRef = useRef(null);
+  const [listMeta, setListMeta] = useState({
+    total: 0,
+    hasActiveFilters: false,
+    isLoading: true,
+    isError: false,
+    shortHost: '',
+  });
 
   useEffect(() => {
-    if (window.location.hash === '#create-link') setCreateOpen(true);
+    if (window.location.hash === '#create-link') {
+      setCreateOpen(true);
+    }
+  }, []);
+
+  const handleMetaChange = useCallback((meta) => {
+    setListMeta((prev) => {
+      if (
+        prev.total === meta.total &&
+        prev.hasActiveFilters === meta.hasActiveFilters &&
+        prev.isLoading === meta.isLoading &&
+        prev.isError === meta.isError &&
+        prev.shortHost === meta.shortHost
+      ) {
+        return prev;
+      }
+      return meta;
+    });
   }, []);
 
   const handleLogout = async () => {
@@ -37,19 +64,35 @@ const DashboardPage = () => {
     }
   };
 
-  const openCreate = (event) => {
-    createTriggerRef.current = event?.currentTarget || document.activeElement;
-    setCreateOpen(true);
-  };
-
-  const closeCreate = () => {
-    setCreateOpen(false);
-    window.requestAnimationFrame(() => createTriggerRef.current?.focus());
-  };
-
   const handleCreated = ({ shortUrl, destination }) => {
-    setCreatedResult({ shortUrl, destination });
+    setCreatedResult({ shortUrl, destination, id: null });
   };
+
+  const handleItemUpdated = useCallback((updated) => {
+    setCreatedResult((prev) => {
+      if (!prev) return prev;
+      const matchesById = prev.id && updated.id && prev.id === updated.id;
+      const matchesByUrl = prev.shortUrl && updated.shortUrl && prev.shortUrl === updated.shortUrl;
+      if (!matchesById && !matchesByUrl) return prev;
+      return {
+        ...prev,
+        id: updated.id || prev.id,
+        shortUrl: updated.shortUrl || prev.shortUrl,
+        destination: updated.full || prev.destination,
+      };
+    });
+  }, []);
+
+  const handleItemDeleted = useCallback((deletedId, deletedItem) => {
+    setCreatedResult((prev) => {
+      if (!prev) return prev;
+      if (prev.id && prev.id === deletedId) return null;
+      if (prev.shortUrl && deletedItem?.shortUrl && prev.shortUrl === deletedItem.shortUrl) {
+        return null;
+      }
+      return prev;
+    });
+  }, []);
 
   const displayName = user?.name || user?.email || 'Account';
   const initials = (user?.name || user?.email || 'S')
@@ -62,63 +105,115 @@ const DashboardPage = () => {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <header className="sticky top-0 z-30 h-[82px] border-b border-line bg-white">
-        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-4 sm:px-8 lg:px-0">
-          <div className="flex items-center gap-6">
-            <Link to="/" aria-label="Shortli home">
+        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-8 xl:px-0">
+          <div className="flex items-center gap-5">
+            <Link
+              to="/"
+              aria-label="Shortli home"
+              className="rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+            >
               <BrandMark />
             </Link>
-            <span className="hidden h-8 w-px bg-line sm:block" />
-            <span className="hidden text-[14px] font-bold text-ink-muted sm:inline">Workspace</span>
+            <span className="hidden h-7 w-px bg-line sm:block" aria-hidden="true" />
+            <span className="hidden text-[14px] font-medium text-ink-muted sm:inline">
+              Workspace
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Link to="/" className="hidden min-h-11 items-center gap-2 px-3 text-[14px] font-bold text-ink-muted hover:text-ink md:inline-flex">
-              Home
-            </Link>
-            <span className="hidden max-w-[160px] truncate text-[14px] font-bold text-ink md:inline" title={displayName}>{displayName}</span>
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent" aria-label={displayName}>{initials}</span>
-            <button type="button" onClick={handleLogout} className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line px-3 text-[14px] font-bold text-ink hover:bg-subtle">
-              <LogOut className="h-4 w-4" strokeWidth={1.8} />
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <span
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-[13px] font-bold text-accent"
+              aria-hidden="true"
+            >
+              {initials}
+            </span>
+            <span
+              className="hidden max-w-[180px] truncate text-[14px] font-medium text-ink md:inline"
+              title={displayName}
+            >
+              {displayName}
+            </span>
+            <Button variant="secondary" size="md" onClick={handleLogout}>
+              <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
               <span className="hidden sm:inline">Log out</span>
-            </button>
+            </Button>
           </div>
         </div>
       </header>
 
-      <main id="overview" className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8 lg:px-0">
-        {createdResult && (
-          <div className="mb-4 rounded-[16px] border border-line bg-white p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="font-display text-[14px] text-ink">Link created</p>
-              <button type="button" onClick={() => setCreatedResult(null)} aria-label="Dismiss created link" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-ink-muted hover:bg-subtle"><X className="h-4 w-4" /></button>
-            </div>
-            <ShortUrlResult shortUrl={createdResult.shortUrl} variant="banner" onReset={() => setCreatedResult(null)} />
+      <main
+        id="overview"
+        className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8 sm:py-10 xl:px-0"
+      >
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <h1
+              id="links-heading"
+              tabIndex={-1}
+              className="font-display text-[30px] font-bold leading-none tracking-[-0.04em] text-ink focus:outline-none sm:text-[38px]"
+            >
+              Your links
+            </h1>
+            {!listMeta.isLoading && !listMeta.isError && (
+              <span
+                aria-label={
+                  listMeta.hasActiveFilters
+                    ? `${listMeta.total} matching links`
+                    : `${listMeta.total} total links`
+                }
+                className="tabular-nums rounded-[8px] border border-line bg-white px-2.5 py-1 font-mono text-[13px] font-medium text-ink-secondary"
+              >
+                {listMeta.total}
+              </span>
+            )}
           </div>
-        )}
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <h1 className="font-display text-[32px] leading-none tracking-[-0.04em] text-ink sm:text-[38px]">Your links</h1>
-          <button type="button" onClick={openCreate} className="inline-flex min-h-[52px] items-center gap-2 rounded-[10px] bg-accent px-5 text-[15px] font-display text-white hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:ring-offset-2">
-            <Plus className="h-5 w-5" strokeWidth={1.8} /> New link
-          </button>
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => setCreateOpen(true)}
+            className="shrink-0 px-4 sm:px-5"
+          >
+            <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <span>New link</span>
+          </Button>
         </div>
-        <UserUrl onCreate={openCreate} />
+
+        <UserUrl
+          onCreate={() => setCreateOpen(true)}
+          onMetaChange={handleMetaChange}
+          onItemUpdated={handleItemUpdated}
+          onItemDeleted={handleItemDeleted}
+          bannerSlot={
+            createdResult && (
+              <ShortUrlResult
+                shortUrl={createdResult.shortUrl}
+                variant="banner"
+                onDismiss={() => setCreatedResult(null)}
+              />
+            )
+          }
+        />
       </main>
 
       {createOpen && (
-        <div role="dialog" aria-modal="true" aria-label="New link" onMouseDown={(event) => event.target === event.currentTarget && closeCreate()} className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-[1px]">
-          <div role="document" className="flex h-full max-h-[100dvh] w-full flex-col bg-white shadow-dialog sm:w-[564px] sm:pb-0">
-            <div className="flex items-start justify-between px-5 pt-5 sm:px-10 sm:pt-10">
-              <div>
-                <h2 className="font-display text-[28px] tracking-[-0.04em] text-ink sm:text-[34px]">New link</h2>
-                <p className="mt-2 text-[14px] text-ink-muted">Only the destination is required.</p>
-              </div>
-              <button type="button" onClick={closeCreate} aria-label="Close new link" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-ink-muted hover:bg-subtle"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="mx-5 mt-5 border-t border-line sm:mx-10" />
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-10">
-              <UrlForm variant="panel" suppressResult onCreated={handleCreated} onClose={closeCreate} />
-            </div>
-          </div>
-        </div>
+        <SidePanel
+          title="New link"
+          subtitle="Only the destination is required."
+          closeLabel="Close new link"
+          canClose={!createSubmitting}
+          onClose={() => setCreateOpen(false)}
+        >
+          <UrlForm
+            variant="panel"
+            idPrefix="panel-"
+            slugPrefix={listMeta.shortHost}
+            suppressResult
+            onCreated={handleCreated}
+            onClose={() => setCreateOpen(false)}
+            onSubmittingChange={setCreateSubmitting}
+          />
+        </SidePanel>
       )}
     </div>
   );

@@ -1,27 +1,31 @@
 export const PAGE_LIMIT = 5;
+export const MAX_PAGE = 1000;
 
 export const getLinkStatus = (item) => {
   if (item.expiresAt && new Date(item.expiresAt) <= new Date()) {
     return {
       label: 'Expired',
-      dotClass: 'bg-amber-600',
-      badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+      dotClass: 'bg-expired',
+      badgeClass: 'bg-expired-soft text-expired',
       isExpired: true,
+      isPaused: item.isActive === false,
     };
   }
   if (item.isActive === false) {
     return {
       label: 'Paused',
-      dotClass: 'bg-[#8C8C85]',
-      badgeClass: 'border-[#E5E5E0] bg-[#F4F4F2] text-[#3F3F3B]',
+      dotClass: 'bg-[#B78B1E]',
+      badgeClass: 'bg-paused-soft text-paused',
       isExpired: false,
+      isPaused: true,
     };
   }
   return {
     label: 'Active',
-    dotClass: 'bg-emerald-600',
-    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotClass: 'bg-success',
+    badgeClass: 'bg-success-soft text-success',
     isExpired: false,
+    isPaused: false,
   };
 };
 
@@ -30,4 +34,32 @@ export const formatDate = (isoValue) => {
   const date = new Date(isoValue);
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+export const splitShortUrl = (shortUrl, fallbackSlug = '') => {
+  if (!shortUrl) return { host: '', path: fallbackSlug ? `/${fallbackSlug}` : '' };
+  try {
+    const parsed = new URL(shortUrl);
+    return {
+      host: parsed.host,
+      path: parsed.pathname || (fallbackSlug ? `/${fallbackSlug}` : ''),
+    };
+  } catch {
+    return { host: '', path: shortUrl };
+  }
+};
+
+export const getSafeShortHost = (urls = []) => {
+  for (const item of urls) {
+    if (!item?.shortUrl) continue;
+    try {
+      const parsed = new URL(item.shortUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.host;
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+  return '';
 };

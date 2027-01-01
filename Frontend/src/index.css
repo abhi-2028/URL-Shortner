@@ -12,8 +12,8 @@
   }
 
   ::selection {
-    background-color: #CCFBF1;
-    color: #0D0D0D;
+    background-color: var(--color-accent-bright);
+    color: var(--color-ink);
   }
   
   /* Hide native WebKit clear button so only our custom accessible button renders. */
@@ -29,8 +29,8 @@
 
 .bg-hairline-grid {
   background-image:
-    linear-gradient(to right, rgba(13, 13, 13, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(13, 13, 13, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgb(18 24 45 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(18 24 45 / 0.045) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
