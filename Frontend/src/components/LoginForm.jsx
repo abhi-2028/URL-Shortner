@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useDispatch } from 'react-redux';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginUser } from '../api/user.api.js';
 import { login } from '../store/slice/authSlice.js';
+import { getFriendlyApiError } from '../utils/urlValidation.js';
 import Button from './ui/Button.jsx';
 import Input from './ui/Input.jsx';
 
@@ -32,7 +33,7 @@ const LoginForm = () => {
       dispatch(login(data.user));
       navigate({ to: '/dashboard' });
     } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      setError(getFriendlyApiError(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }
@@ -40,27 +41,27 @@ const LoginForm = () => {
 
   return (
     <div>
-      <h1 className="font-display text-[34px] leading-tight tracking-[-0.04em] text-ink sm:text-[44px]">
+      <h1 className="font-display text-[32px] font-bold leading-[1.08] tracking-[-0.045em] text-ink sm:text-[44px]">
         Welcome back
       </h1>
-      <p className="mt-2 text-[16px] text-ink-muted">
+      <p className="mt-2.5 text-[16px] text-ink-muted">
         Sign in to manage your short links.
       </p>
 
       {error && (
         <div
-          className="mt-4 rounded-[8px] border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-[#B91C1C]"
+          className="mt-5 rounded-[10px] border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13.5px] font-medium text-danger"
           role="alert"
         >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
         <div>
           <label
             htmlFor="login-email"
-            className="mb-1.5 block text-[13px] font-medium text-[#3F3F3B]"
+            className="mb-1.5 block text-[13.5px] font-medium text-ink-secondary"
           >
             Email
           </label>
@@ -79,7 +80,7 @@ const LoginForm = () => {
         <div>
           <label
             htmlFor="login-password"
-            className="mb-1.5 block text-[13px] font-medium text-[#3F3F3B]"
+            className="mb-1.5 block text-[13.5px] font-medium text-ink-secondary"
           >
             Password
           </label>
@@ -93,34 +94,48 @@ const LoginForm = () => {
               autoComplete="current-password"
               maxLength={128}
               required
-              className="pr-10"
+              className="pr-12"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
-              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[6px] text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
+              className="absolute right-1.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Eye className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
-        <Button type="submit" disabled={loading} className="w-full">
+        <Button type="submit" size="lg" disabled={loading} className="mt-2 w-full">
           {loading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Signing in...
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Signing in…
             </>
           ) : (
-            'Sign in'
+            <>
+              Sign in
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </>
           )}
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-[13px] text-ink-muted">
-        New to Shortli? <Link to="/auth" search={{ mode: 'register' }} className="font-bold text-accent hover:underline">Create an account</Link>
+      <p className="mt-6 text-center text-[14px] text-ink-muted">
+        New to Shortli?{' '}
+        <Link
+          to="/auth"
+          search={{ mode: 'register' }}
+          className="font-bold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Create an account
+        </Link>
       </p>
     </div>
   );
