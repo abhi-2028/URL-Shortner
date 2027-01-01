@@ -55,7 +55,7 @@ const RootLayout = () => {
             <main className="flex-1">
                 <Suspense
                     fallback={
-                        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-[#6B6B65]">
+                        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-ink-muted">
                             Loading...
                         </div>
                     }

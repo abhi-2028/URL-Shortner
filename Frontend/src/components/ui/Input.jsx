@@ -3,7 +3,7 @@ import { forwardRef } from 'react';
 const Input = forwardRef(({ className = '', ...props }, ref) => (
   <input
     ref={ref}
-    className={`h-[52px] w-full rounded-[10px] border border-[#DFE3EF] bg-white px-4 text-[16px] text-[#12182D] placeholder:text-[#65718B] transition-colors duration-150 hover:border-[#BBC3D6] focus:border-[#3548E4] focus:outline-none focus:ring-2 focus:ring-[#3548E4]/20 disabled:cursor-not-allowed disabled:bg-[#EFF1F8] disabled:text-[#56617A] ${className}`}
+    className={`h-[52px] w-full rounded-[10px] border border-line bg-white px-4 text-[16px] text-ink placeholder:text-ink-subtle transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted ${className}`}
     {...props}
   />
 ));
