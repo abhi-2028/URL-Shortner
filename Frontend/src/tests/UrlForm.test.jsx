@@ -8,15 +8,24 @@ import UrlForm from '../components/UrlForm.jsx';
 import authReducer from '../store/slice/authSlice.js';
 
 const mockCreateShortUrl = vi.fn();
+const mockGetCurrentUser = vi.fn();
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children, ...props }) => (
+    <a href={typeof to === 'string' ? to : '#'} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 vi.mock('../api/shortUrl.api.js', () => ({
   createShortUrl: (...args) => mockCreateShortUrl(...args),
 }));
 vi.mock('../api/user.api.js', () => ({
-  getCurrentUser: vi.fn().mockResolvedValue({ user: { id: 'u1', name: 'Abhirup' } }),
+  getCurrentUser: (...args) => mockGetCurrentUser(...args),
 }));
 
-function renderUrlForm({ isAuthenticated = false } = {}) {
+function renderUrlForm({ isAuthenticated = false, variant = 'default' } = {}) {
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -34,7 +43,7 @@ function renderUrlForm({ isAuthenticated = false } = {}) {
   render(
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
-        <UrlForm />
+        <UrlForm variant={variant} />
       </QueryClientProvider>
     </Provider>,
   );
@@ -45,6 +54,8 @@ function renderUrlForm({ isAuthenticated = false } = {}) {
 describe('UrlForm', () => {
   beforeEach(() => {
     mockCreateShortUrl.mockReset();
+    mockGetCurrentUser.mockReset();
+    mockGetCurrentUser.mockResolvedValue({ user: { id: 'u1', name: 'Abhirup' } });
   });
 
   it('shows validation error when submitted empty and hides slug/expiry for guests', () => {
@@ -75,5 +86,61 @@ describe('UrlForm', () => {
 
     expect(await screen.findByRole('link', { name: 'https://url-sml.vercel.app/my-docs' })).toBeInTheDocument();
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['userUrls'] });
+  });
+
+  it('swaps guest hero form for result panel and resets on Shorten another', async () => {
+    const user = userEvent.setup();
+    mockCreateShortUrl.mockResolvedValueOnce('https://short.test/abc');
+
+    renderUrlForm({ isAuthenticated: false, variant: 'hero' });
+
+    await user.type(screen.getByLabelText(/destination url/i), 'example.com/docs');
+    await user.click(screen.getByRole('button', { name: /shorten url/i }));
+
+    await waitFor(() => {
+      expect(mockCreateShortUrl).toHaveBeenCalledWith('https://example.com/docs', '', '');
+    });
+
+    expect(await screen.findByText(/your link is ready/i)).toBeInTheDocument();
+    expect(screen.getByText(/copy this guest link before leaving/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/destination url/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /shorten another/i }));
+    expect(screen.getByLabelText(/destination url/i)).toBeInTheDocument();
+  });
+
+  it('renders signed-in hero controls and blocks submit when session check fails', async () => {
+    const user = userEvent.setup();
+    mockGetCurrentUser.mockResolvedValueOnce({ user: null });
+
+    renderUrlForm({ isAuthenticated: true, variant: 'hero' });
+
+    expect(screen.getByLabelText(/custom slug/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/expires at/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /open dashboard/i })).toHaveAttribute('href', '/dashboard');
+
+    await user.type(screen.getByLabelText(/destination url/i), 'https://example.com');
+    await user.click(screen.getByRole('button', { name: /shorten url/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/session has expired/i);
+    expect(mockCreateShortUrl).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported schemes and reserved slugs before calling the API', async () => {
+    const user = userEvent.setup();
+    renderUrlForm({ isAuthenticated: true, variant: 'hero' });
+
+    await user.type(screen.getByLabelText(/destination url/i), 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: /shorten url/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/http:\/\/ or https:\/\//i);
+    expect(mockCreateShortUrl).not.toHaveBeenCalled();
+
+    const urlInput = screen.getByLabelText(/destination url/i);
+    await user.clear(urlInput);
+    await user.type(urlInput, 'https://example.com/ok');
+    await user.type(screen.getByLabelText(/custom slug/i), 'Dashboard');
+    await user.click(screen.getByRole('button', { name: /shorten url/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/reserved/i);
+    expect(mockCreateShortUrl).not.toHaveBeenCalled();
   });
 });

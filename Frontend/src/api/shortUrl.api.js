@@ -1,11 +1,10 @@
 import axiosInstance from "../utils/axiosInstance";
 
 export const createShortUrl = async (url, slug, expiresAt = '') => {
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    url = 'https://' + url;
-  }
+  const trimmed = url.trim();
+  const normalizedUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 
-  const payload = { url };
+  const payload = { url: normalizedUrl };
   if (slug?.trim()) {
     payload.slug = slug.trim();
   }

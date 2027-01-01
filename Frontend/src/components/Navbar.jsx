@@ -46,23 +46,23 @@ const Navbar = () => {
   }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-40 bg-white">
+    <header className="bg-white">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex h-[98px] max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-0"
+        className="mx-auto flex h-[84px] max-w-[1200px] items-center justify-between gap-4 px-4 sm:h-[98px] sm:px-8 xl:px-0"
       >
         <Link
           to="/"
           onClick={closeMobile}
-          className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/30 focus-visible:ring-offset-2"
+          className="rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
           <BrandMark />
         </Link>
 
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <a
             href="/#features"
-            className="rounded-[7px] px-3 py-1.5 text-[13.5px] font-medium text-[#6B6B65] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] px-3.5 text-[14.5px] font-medium text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Features
           </a>
@@ -71,37 +71,37 @@ const Navbar = () => {
             <>
               <Link
                 to="/dashboard"
-                className={`rounded-[7px] px-3 py-1.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 ${
+                className={`inline-flex min-h-[44px] items-center rounded-[10px] px-3.5 text-[14.5px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   pathname.startsWith('/dashboard')
-                    ? 'bg-[#F4F4F2] text-[#0D0D0D]'
-                    : 'text-[#3F3F3B] hover:bg-[#F4F4F2] hover:text-[#0D0D0D]'
+                    ? 'bg-subtle text-ink'
+                    : 'text-ink-secondary hover:bg-subtle hover:text-ink'
                 }`}
               >
                 Dashboard
               </Link>
               <span
-                className="max-w-[140px] truncate border-l border-[#E5E5E0] pl-3 text-[13px] text-[#6B6B65]"
+                className="max-w-[160px] truncate border-l border-line pl-3.5 text-[13.5px] text-ink-muted"
                 title={user?.email || user?.name}
               >
                 {user?.name || user?.email || 'Account'}
               </span>
-              <Button variant="secondary" size="sm" onClick={handleLogout}>
-                <LogOut className="h-3.5 w-3.5" />
-                Logout
+              <Button variant="secondary" size="md" onClick={handleLogout}>
+                <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                Log out
               </Button>
             </>
           ) : (
             <>
               <Link
                 to="/auth"
-                className="inline-flex h-8 items-center justify-center rounded-[7px] px-3 text-[13.5px] font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-3.5 text-[14.5px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Sign in
               </Link>
               <Link
                 to="/auth"
                 search={{ mode: 'register' }}
-                className="inline-flex h-11 items-center justify-center rounded-[10px] border border-ink bg-ink px-5 text-[14px] font-display text-white transition-colors hover:bg-[#26324D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-ink bg-ink px-5 font-display text-[14.5px] font-bold text-white transition-colors duration-150 hover:bg-ink-secondary hover:border-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Create account
               </Link>
@@ -114,20 +114,28 @@ const Navbar = () => {
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-menu"
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E5E5E0] bg-white text-[#0D0D0D] transition-colors hover:bg-[#F4F4F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/25 md:hidden"
+          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border border-line bg-white text-ink transition-colors duration-150 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
         >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          {mobileOpen ? (
+            <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+          )}
         </button>
       </nav>
 
       {mobileOpen && (
-        <div className="border-t border-[#E5E5E0] bg-white px-4 pb-4 pt-3 shadow-sm md:hidden">
+        <div
+          id="mobile-nav-menu"
+          className="border-t border-line bg-white px-4 pb-5 pt-3 shadow-panel sm:px-8 md:hidden"
+        >
           <div className="flex flex-col gap-2">
             <a
               href="/#features"
               onClick={closeMobile}
-              className="flex min-h-10 items-center rounded-[8px] px-3 text-sm font-medium text-[#3F3F3B] transition-colors hover:bg-[#F4F4F2] hover:text-[#0D0D0D]"
+              className="flex min-h-[44px] items-center rounded-[10px] px-3 text-[15px] font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
             >
               Features
             </a>
@@ -137,21 +145,21 @@ const Navbar = () => {
                 <Link
                   to="/dashboard"
                   onClick={closeMobile}
-                  className="flex min-h-11 items-center justify-center rounded-[8px] bg-[#0D0D0D] px-4 text-sm font-medium text-white hover:bg-[#262624]"
+                  className="flex min-h-[44px] items-center justify-center rounded-[10px] bg-ink px-4 font-display text-[15px] font-bold text-white hover:bg-ink-secondary"
                 >
                   Dashboard
                 </Link>
-                <div className="flex items-center justify-between px-1 py-1">
-                  <span className="truncate text-xs text-[#6B6B65]">
-                    Signed in as {user?.name || user?.email || 'Account'}
+                <div className="flex items-center justify-between gap-3 border-t border-line px-1 pt-3">
+                  <span className="min-w-0 truncate text-[13px] text-ink-muted">
+                    {user?.name || user?.email || 'Account'}
                   </span>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-red-50"
+                    className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium text-danger hover:bg-danger-soft"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Logout
+                    <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                    Log out
                   </button>
                 </div>
               </>
@@ -160,7 +168,7 @@ const Navbar = () => {
                 <Link
                   to="/auth"
                   onClick={closeMobile}
-                  className="flex min-h-11 items-center justify-center rounded-[8px] border border-[#E5E5E0] bg-white px-4 text-sm font-medium text-[#0D0D0D] hover:bg-[#F4F4F2]"
+                  className="flex min-h-[44px] items-center justify-center rounded-[10px] border border-line bg-white px-4 font-display text-[15px] font-bold text-ink hover:bg-subtle"
                 >
                   Sign in
                 </Link>
@@ -168,7 +176,7 @@ const Navbar = () => {
                   to="/auth"
                   search={{ mode: 'register' }}
                   onClick={closeMobile}
-                  className="flex min-h-11 items-center justify-center rounded-[8px] bg-[#0D0D0D] px-4 text-sm font-medium text-white hover:bg-[#262624]"
+                  className="flex min-h-[44px] items-center justify-center rounded-[10px] bg-ink px-4 font-display text-[15px] font-bold text-white hover:bg-ink-secondary"
                 >
                   Create account
                 </Link>
